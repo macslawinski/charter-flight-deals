@@ -1,0 +1,217 @@
+{
+ "bundle_version": 1,
+ "operator": "tui",
+ "passengers": 1,
+ "fetched_for": "2026-12-02",
+ "truncated": false,
+ "fetch_error": null,
+ "pages": [
+  {
+   "origin": "WAW",
+   "total": 710,
+   "offers": [
+    {
+     "offerCode": "WAW202612051500LOY6341AYT202612122110LOY6342A1",
+     "duration": 7,
+     "departureFlight": {
+      "airLineCode": "LO",
+      "flightNumber": "6341",
+      "departure": {
+       "airportCode": "WAW",
+       "date": "05.12.2026",
+       "time": "15:00"
+      },
+      "arrival": {
+       "airportCode": "AYT",
+       "date": "05.12.2026",
+       "time": "20:10"
+      }
+     },
+     "returnFlight": {
+      "airLineCode": "LO",
+      "flightNumber": "6342",
+      "departure": {
+       "airportCode": "AYT",
+       "date": "12.12.2026",
+       "time": "21:10"
+      },
+      "arrival": {
+       "airportCode": "WAW",
+       "date": "12.12.2026",
+       "time": "22:20"
+      }
+     },
+     "price": {
+      "discountPerPersonPrice": "700",
+      "currency": "zł"
+     },
+     "participants": {
+      "numberOfAdults": 1
+     }
+    },
+    {
+     "offerCode": "WAW202612121500LOY6341AYT202612262110LOY6342A1",
+     "duration": 14,
+     "departureFlight": {
+      "airLineCode": "LO",
+      "flightNumber": "6341",
+      "departure": {
+       "airportCode": "WAW",
+       "date": "12.12.2026",
+       "time": "15:00"
+      },
+      "arrival": {
+       "airportCode": "AYT",
+       "date": "12.12.2026",
+       "time": "20:10"
+      }
+     },
+     "returnFlight": {
+      "airLineCode": "LO",
+      "flightNumber": "6342",
+      "departure": {
+       "airportCode": "AYT",
+       "date": "26.12.2026",
+       "time": "21:10"
+      },
+      "arrival": {
+       "airportCode": "WAW",
+       "date": "26.12.2026",
+       "time": "22:20"
+      }
+     },
+     "price": {
+      "discountPerPersonPrice": "800",
+      "currency": "zł"
+     },
+     "participants": {
+      "numberOfAdults": 1
+     }
+    },
+    {
+     "offerCode": "WAW202612261500LOY6341AYT202701092110LOY6342A1",
+     "duration": 14,
+     "departureFlight": {
+      "airLineCode": "LO",
+      "flightNumber": "6341",
+      "departure": {
+       "airportCode": "WAW",
+       "date": "26.12.2026",
+       "time": "15:00"
+      },
+      "arrival": {
+       "airportCode": "AYT",
+       "date": "26.12.2026",
+       "time": "20:10"
+      }
+     },
+     "returnFlight": {
+      "airLineCode": "LO",
+      "flightNumber": "6342",
+      "departure": {
+       "airportCode": "AYT",
+       "date": "09.01.2027",
+       "time": "21:10"
+      },
+      "arrival": {
+       "airportCode": "WAW",
+       "date": "09.01.2027",
+       "time": "22:20"
+      }
+     },
+     "price": {
+      "discountPerPersonPrice": "800",
+      "currency": "zł"
+     },
+     "participants": {
+      "numberOfAdults": 1
+     }
+    }
+   ]
+  },
+  {
+   "origin": "KTW",
+   "total": 646,
+   "offers": [
+    {
+     "offerCode": "KTW202612051510ENTY7019AYT202612190740ENTY7020A1",
+     "duration": 14,
+     "departureFlight": {
+      "airLineCode": "ENT",
+      "flightNumber": "7019",
+      "departure": {
+       "airportCode": "KTW",
+       "date": "05.12.2026",
+       "time": "15:10"
+      },
+      "arrival": {
+       "airportCode": "AYT",
+       "date": "05.12.2026",
+       "time": "20:15"
+      }
+     },
+     "returnFlight": {
+      "airLineCode": "ENT",
+      "flightNumber": "7020",
+      "departure": {
+       "airportCode": "AYT",
+       "date": "19.12.2026",
+       "time": "07:40"
+      },
+      "arrival": {
+       "airportCode": "KTW",
+       "date": "19.12.2026",
+       "time": "08:50"
+      }
+     },
+     "price": {
+      "discountPerPersonPrice": "550",
+      "currency": "zł"
+     },
+     "participants": {
+      "numberOfAdults": 1
+     }
+    },
+    {
+     "offerCode": "KTW202701020200ENTY7019AYT202701160740ENTY7020A1",
+     "duration": 14,
+     "departureFlight": {
+      "airLineCode": "ENT",
+      "flightNumber": "7019",
+      "departure": {
+       "airportCode": "KTW",
+       "date": "02.01.2027",
+       "time": "02:00"
+      },
+      "arrival": {
+       "airportCode": "AYT",
+       "date": "02.01.2027",
+       "time": "07:05"
+      }
+     },
+     "returnFlight": {
+      "airLineCode": "ENT",
+      "flightNumber": "7020",
+      "departure": {
+       "airportCode": "AYT",
+       "date": "16.01.2027",
+       "time": "07:40"
+      },
+      "arrival": {
+       "airportCode": "KTW",
+       "date": "16.01.2027",
+       "time": "08:50"
+      }
+     },
+     "price": {
+      "discountPerPersonPrice": "600",
+      "currency": "zł"
+     },
+     "participants": {
+      "numberOfAdults": 1
+     }
+    }
+   ]
+  }
+ ]
+}

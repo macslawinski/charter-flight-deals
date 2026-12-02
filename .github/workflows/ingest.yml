@@ -8,7 +8,7 @@ on:
         type: boolean
         default: false
       itaka:
-        description: "Also crawl Itaka (otherwise only on the 00:17 and 16:17 UTC crons)"
+        description: "Also crawl Itaka and TUI (otherwise only on the 00:17 and 16:17 UTC crons)"
         type: boolean
         default: false
   schedule:
@@ -19,7 +19,7 @@ on:
     # include both operators from the start. The Itaka job matches the schedule string, not the
     # clock, so a run delayed in GitHub's queue still counts. Exit code 3 (request cap hit, data
     # incomplete) fails the step.
-    - cron: "17 0,16 * * *"   # r.pl + Itaka
+    - cron: "17 0,16 * * *"   # r.pl + Itaka + TUI
     - cron: "17 8 * * *"      # r.pl only
 
 concurrency:
@@ -72,9 +72,27 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
 
-  # Deploy once both crawls are done (the Itaka job may be skipped); not when r.pl failed.
+  # Third operator, same schedule as Itaka (12 requests, ~2 min).
+  tui:
+    if: ${{ !inputs.market_only && (inputs.itaka || github.event.schedule == '17 0,16 * * *') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e .
+      - run: python -m ingest.run --source tui
+        continue-on-error: true
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+  # Deploy once all crawls are done (Itaka/TUI may be skipped); not when r.pl failed.
   web:
-    needs: [rpl, itaka]
+    needs: [rpl, itaka, tui]
     if: ${{ !cancelled() && needs.rpl.result == 'success' }}
     uses: ./.github/workflows/web.yml
     secrets: inherit

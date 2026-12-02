@@ -6,7 +6,7 @@ No schema change needed: segments are already per operator (migration 006).
 ## Candidates
 | Order | Operator | Flight-only sale | Status |
 |---|---|---|---|
-| 1 | **TUI Poland** (tui.pl) | Yes: "Bilety czarterowe" search at `/wyszukiwarka-lotow` | **go** (2026-12-02), see below |
+| 1 | **TUI Poland** (tui.pl) | Yes: "Bilety czarterowe" search at `/wyszukiwarka-lotow` | **done** (2026-12-02, `ingest/sources/tui.py`) |
 | 2 | **Coral Travel** (coraltravel.pl) | Yes: separate flight search `booking.coraltravel.pl/FlightV2/Search` (one-way / return, params in URL) | after TUI |
 | 3 | Exim Tours (exim.pl) | Probably (fly.pl used to list Exim "tylko przelot"; old pages) | verify in Chrome |
 | 4 | Anex Tour Poland (anextour.pl) | Unconfirmed; mostly Turkey | verify in Chrome |
@@ -25,10 +25,11 @@ No schema change needed: segments are already per operator (migration 006).
   `returnFlight` (`flightNumber`, `airLineCode`, `departure/arrival.{date "dd.mm.yyyy",time,airportCode}`),
   `duration` (nights), `price.discountPerPersonPrice` (string, PLN per person), `offerCode`.
 - `totalResults` is capped at 1500 without a destination filter, so crawl per destination code (`XXX_CTR`).
-- **Open: pagination is unreliable.** AYT, 72 results: pageSize 10 → 10 offers; pageSize 50 → 22;
-  pageSize 72 → 0; page 8 of 10 → 0. Next step: find a page size / paging scheme that returns all
-  offers (compare offerCodes across pages), and where the destination code list comes from
-  (`/zaawansowana-wyszukiwarka-lotow` lists destinations with "od X zł").
+- **Pagination is broken** (solved): `page` is 0-based and pages p>0 are shifted, so offers get skipped
+  (the site's own UI asks for page 1 and loses the first 9). Fix: one request per departure airport
+  with `pageSize` 1500 (= the result cap), no paging. 12 requests per run, ~99.8% of reported offers.
+- Origins with flights on 2026-12-02: WAW, KTW, POZ, WRO, GDN, BZG, RZE, KRK (~2200 offers, 17
+  destinations; only SSH was missing from `destinations`, migration 019).
 - One-way offers: none seen for AYT; check other destinations.
 
 ## Steps per operator
