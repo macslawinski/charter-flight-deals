@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import re
 import sys
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -128,26 +129,60 @@ group by dl.flight_key, s.snapshot_date
 order by dl.flight_key, s.snapshot_date
 """
 
-# The same physical flight sold by other operators today: same route, dates and flight number
-# (a route+dates match alone is often a different flight, e.g. ENT4113 vs ENT7019). Cheapest fare
-# per operator; is_deal says whether that operator's own baseline flags it too. Display only.
+# Fares of other operators on the same route and dates today, per flight number; build_payload
+# keeps those whose flight number is the same flight (same_flight), cheapest per operator.
+# is_deal says whether that operator's own baseline flags it too. Display only.
 _ALSO = """
 with dl as (
     select f.* from deals d join flights f using (flight_key)
     where d.as_of = %(as_of)s and f.flight_no is not null
 )
-select dl.flight_key, o.operator, min(s.price_last) as price,
+select dl.flight_key, o.operator, o.flight_no, min(s.price_last) as price,
        bool_or(od.flight_key is not null) as is_deal
 from dl
 join flights o
-  on o.operator <> dl.operator and o.flight_no = dl.flight_no
+  on o.operator <> dl.operator and o.flight_no is not null
  and (o.origin_iata, o.dest_iata, o.outbound_date) = (dl.origin_iata, dl.dest_iata, dl.outbound_date)
  and o.return_date is not distinct from dl.return_date
 join price_snapshots s on s.flight_key = o.flight_key and s.snapshot_date = %(as_of)s
 left join deals od on od.flight_key = o.flight_key and od.as_of = %(as_of)s
-group by dl.flight_key, o.operator
-order by dl.flight_key, price, o.operator
+group by dl.flight_key, o.operator, o.flight_no
 """
+
+# Operators name the same airline differently (ICAO vs IATA): Itaka "SVI7101" is Exim "0S7101"
+# (28 shared route+dates on 2026-12-02); TVP is Smartwings Poland's ICAO code for 3Z.
+_AIRLINE_ALIASES = {"SVI": "0S", "TVP": "3Z"}
+_LEG = re.compile(r"([A-Z0-9]{2}[A-Z]?)(\d+)")
+
+
+def same_flight(flight_no: str) -> str:
+    """Comparable form of 'ENT1001/ENT1002': upper case, no spaces, one code per airline,
+    no leading zeros ('LO071' = 'LO71'). Only for matching; flight_no itself is part of flight_key."""
+    legs = []
+    for leg in flight_no.upper().replace(" ", "").split("/"):
+        m = _LEG.fullmatch(leg)
+        legs.append(f"{_AIRLINE_ALIASES.get(m[1], m[1])}{int(m[2])}" if m else leg)
+    return "/".join(legs)
+
+
+def _flight_id(d: dict[str, Any]) -> str:
+    """One physical flight: route, dates and normalized number; deals without a number stay apart."""
+    if not d.get("flight_no"):
+        return d["flight_key"]
+    return "|".join(str(d[k]) for k in ("origin_iata", "dest_iata", "outbound_date", "return_date"))         + "|" + same_flight(d["flight_no"])
+
+
+def one_per_flight(deals: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """When several operators flag the same flight keep the cheapest card (its also-list names
+    the others); ties keep the first in export order. Order is otherwise preserved."""
+    best: dict[str, dict[str, Any]] = {}
+    for d in deals:
+        k = _flight_id(d)
+        if k not in best or d["current_price"] < best[k]["current_price"]:
+            best[k] = d
+    keep = {id(d) for d in best.values()}
+    return [d for d in deals if id(d) in keep]
+
 
 # Regular-airline reference per deal (display-only; 005_market_fares.sql).
 _MARKET = "select * from market_reference(%(as_of)s)"
@@ -204,8 +239,16 @@ def build_payload(conn: psycopg.Connection[Any], generated_at: datetime) -> dict
             market = {r["flight_key"]: r for r in cur.execute(_MARKET, {"as_of": as_of}).fetchall()}
             for r in cur.execute(_HISTORY, {"as_of": as_of}).fetchall():
                 history.setdefault(r.pop("flight_key"), []).append(_row(r))
+            nos = {d["flight_key"]: same_flight(d["flight_no"]) for d in deals if d["flight_no"]}
             for r in cur.execute(_ALSO, {"as_of": as_of}).fetchall():
-                also.setdefault(r.pop("flight_key"), []).append(_row(r))
+                if same_flight(r.pop("flight_no")) != nos.get(r["flight_key"]):
+                    continue
+                ops = also.setdefault(r.pop("flight_key"), [])
+                o = next((o for o in ops if o["operator"] == r["operator"]), None)
+                if o is None:
+                    ops.append(_row(r))
+                else:  # same flight under two spellings at one operator
+                    o["price"], o["is_deal"] = min(o["price"], _row(r)["price"]), o["is_deal"] or r["is_deal"]
         zones = cur.execute(
             "select zone, min_sensible_stay_days from zones order by min_sensible_stay_days"
         ).fetchall()
@@ -215,7 +258,8 @@ def build_payload(conn: psycopg.Connection[Any], generated_at: datetime) -> dict
         d["dest_name"] = d["dest_name"] or d["dest_iata"]
         d["market"] = _market(market.get(d["flight_key"]))
         d["history"] = history.get(d["flight_key"], [])
-        d["also"] = also.get(d["flight_key"], [])
+        d["also"] = sorted(also.get(d["flight_key"], []), key=lambda o: (o["price"], o["operator"]))
+    deals = one_per_flight(deals)
     return {
         "schema_version": SCHEMA_VERSION,
         "generated_at": _jsonable(generated_at),

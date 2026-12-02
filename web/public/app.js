@@ -33,7 +33,7 @@ function el(tag, attrs = {}, ...children) {
     else if (k === "style") for (const [p, val] of Object.entries(v)) node.style.setProperty(p, val);
     else node.setAttribute(k, v);
   }
-  for (const c of children.flat()) if (c != null) node.append(c);
+  for (const c of children.flat(Infinity)) if (c != null) node.append(c);
   return node;
 }
 
@@ -297,24 +297,17 @@ function market(deal, params) {
 function also(deal) {
   const others = deal.also ?? [];
   if (!others.length) return null;
-  const label = (o) => `${operatorInfo(o.operator).name} ${money(o.price)}${o.is_deal ? " (też okazja)" : ""}`;
+  const label = (o) => {
+    const info = operatorInfo(o.operator);
+    const name = info.url ? el("a", { href: info.url, rel: "noopener", target: "_blank" }, info.name) : info.name;
+    return [name, ` ${money(o.price)}${o.is_deal ? " (też okazja)" : ""}`];
+  };
   const best = others[0].price < deal.current_price ? others[0] : null;  // sorted by price in export
   const rest = best ? others.slice(1) : others;
   return el("p", { class: "also" },
-    best ? el("b", {}, `Ten sam lot taniej: ${label(best)}. `) : null,
-    rest.length ? `${best ? "Sprzedaje go też" : "Ten sam lot sprzedaje też"}: ${rest.map(label).join(", ")}.` : null);
-}
-
-// One card per physical flight: when several operators flag the same flight, keep the cheapest
-// (its also-list names the others). Flights without a number are never merged.
-function onePerFlight(deals) {
-  const best = new Map();
-  for (const x of deals) {
-    const k = x.flight_no ? [x.origin_iata, x.dest_iata, x.outbound_date, x.return_date, x.flight_no].join("|") : x.flight_key;
-    const cur = best.get(k);
-    if (!cur || x.current_price < cur.current_price) best.set(k, x);
-  }
-  return [...best.values()];
+    best ? el("b", {}, "Ten sam lot taniej: ", label(best), ". ") : null,
+    rest.length ? [`${best ? "Sprzedaje go też" : "Ten sam lot sprzedaje też"}: `,
+                   rest.flatMap((o, i) => [i ? ", " : "", ...label(o)]), "."] : null);
 }
 
 // window_end is as_of - 1, so this counts days from as_of to departure.
@@ -393,7 +386,6 @@ async function main() {
   setupDonate();
   try {
     const data = await load();
-    data.deals = onePerFlight(data.deals);
     renderStatus(data);
     renderZones(data);
     setupToolbar(data);
