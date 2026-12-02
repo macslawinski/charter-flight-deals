@@ -1,0 +1,49 @@
+# Plan: more charter operators (after r.pl and Itaka)
+
+Drafted 2026-12-02. One operator at a time, same pattern as Itaka (`ingest/sources/itaka.py`, migration 007).
+No schema change needed: segments are already per operator (migration 006).
+
+## Candidates
+| Order | Operator | Flight-only sale | Status |
+|---|---|---|---|
+| 1 | **TUI Poland** (tui.pl) | Yes: myTUI help describes buying a charter flight alone (hand luggage only) | next |
+| 2 | **Coral Travel** (coraltravel.pl) | Yes: separate flight search `booking.coraltravel.pl/FlightV2/Search` (one-way / return, params in URL) | after TUI |
+| 3 | Exim Tours (exim.pl) | Probably (fly.pl used to list Exim "tylko przelot"; old pages) | verify in Chrome |
+| 4 | Anex Tour Poland (anextour.pl) | Unconfirmed; mostly Turkey | verify in Chrome |
+| 5 | Grecos (grecos.pl) | Unconfirmed; Greece only | verify in Chrome |
+| – | Enter Air | Airline; sells only seats an operator releases, its terms warn against resellers | skip |
+| – | fly.pl, wakacje.pl | Aggregators of the operators above, no own inventory | skip |
+
+## Steps per operator
+1. **Discovery** (skill `rpl-discover`, Claude in Chrome, new tab): find the flight-only search endpoint in
+   network requests; note pagination, request count for a full crawl, required cookies/headers.
+   Save a trimmed sample response as `tests/fixtures/<op>_sample.json`.
+   Go/no-go: stop if it needs login, a captcha or anything that would mean disguising the scraper.
+2. **Config**: `[<op>]` section in `config/sources.toml` (URL, method, headers, payload template, request cap,
+   delays). Cookies/tokens only in `.env` + GitHub secrets.
+3. **Parser**: `ingest/sources/<op>.py` with the same interface as `itaka.py` (`crawl`, `parse` → `FlightOffer`,
+   loud `ParseError` on unexpected shape); register in `PARSERS` in `ingest/run.py`.
+   `flight_key` uses the operator name, e.g. `tui|KTW|AYT|2027-05-10|2027-05-17`.
+4. **Tests**: `tests/test_<op>.py`: fixture → offers mapping, dedupe within a run, one-way handling.
+5. **Destinations**: new migration seeding IATA codes missing from `destinations` (zone by median flight time,
+   same rule as 003/007); otherwise they fall back to `default_min_stay_days` (3).
+   Query after the first dry run: destinations in the parsed offers without a row.
+6. **Workflow**: own job in `.github/workflows/ingest.yml` with `continue-on-error`, like `itaka`;
+   add it to the deploy job's `needs`. Frontend: per-operator `staleAfterHours` in `web/public/app.js`.
+7. **Verify**: `python -m ingest.run --source <op> --dry-run`, one real run, `ruff check .`, `pyright`,
+   `pytest`; after ~7 days of history run `check-deals` (cold start: no deals for this operator before that).
+8. **Docs**: CLAUDE.md scope line + data source note; this file's status column.
+
+## Cross-cutting
+- **Actions minutes**: repo is public since ~end of Nov 2026, so standard runners are free. Itaka back to
+  2×/day (done with this plan's PR).
+- **Same physical flight, several operators**: TUI, Coral, r.pl and Itaka often sell seats on the same
+  Enter Air flight. Baselines are per operator, so no double counting; the page may show the same flight
+  2–3×. Open decision: group by (origin, dest, dates, flight_no) and show the cheapest operator + others.
+- **Legal**: same as r.pl: ask each operator for permission or an official feed before promoting the site.
+  The repo being public makes this more pressing.
+- **Politeness**: one request at a time per site, random delay, cap per run, stop on 403.
+
+## Open questions (user)
+1. Grouping duplicates across operators on the page: yes/no?
+2. Frequency for new operators: 1×/day enough, or 2×/day like Itaka?
