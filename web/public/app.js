@@ -354,7 +354,33 @@ function renderDeals(data) {
     price: (a, b) => a.current_price - b.current_price,
     date: (a, b) => a.outbound_date.localeCompare(b.outbound_date),
   }[sort];
-  list.replaceChildren(...rows.sort(by).map((x) => strip(x, data.params)));
+  rows.sort(by);
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  page = Math.min(page, pages);
+  list.start = (page - 1) * PAGE_SIZE + 1;
+  list.replaceChildren(...rows.slice(list.start - 1, page * PAGE_SIZE).map((x) => strip(x, data.params)));
+  renderPager(data, pages);
+}
+
+const PAGE_SIZE = 10;
+let page = 1;
+
+function renderPager(data, pages) {
+  const go = (n) => () => {
+    page = n;
+    renderDeals(data);
+    $("#deals").scrollIntoView({ behavior: "smooth" });
+  };
+  const btn = (label, n) => {
+    const b = el("button", { type: "button", class: "page-btn" }, label);
+    if (n >= 1 && n <= pages) b.addEventListener("click", go(n)); else b.disabled = true;
+    return b;
+  };
+  const prev = btn("← Poprzednia", page - 1);
+  const next = btn("Następna →", page + 1);
+  const pager = $("#pager");
+  pager.hidden = pages < 2;
+  pager.replaceChildren(prev, el("span", { "aria-live": "polite" }, `Strona ${page} z ${pages}`), next);
 }
 
 function setupToolbar(data) {
@@ -365,8 +391,9 @@ function setupToolbar(data) {
     select.append(el("option", { value: code }, name));
   }
   $("#toolbar").hidden = false;
-  select.addEventListener("change", () => renderDeals(data));
-  $("#sort").addEventListener("change", () => renderDeals(data));
+  const rerender = () => { page = 1; renderDeals(data); };
+  select.addEventListener("change", rerender);
+  $("#sort").addEventListener("change", rerender);
 }
 
 function renderZones(data) {
