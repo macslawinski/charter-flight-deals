@@ -9,7 +9,7 @@ No schema change needed: segments are already per operator (migration 006).
 | 1 | **TUI Poland** (tui.pl) | Yes: "Bilety czarterowe" search at `/wyszukiwarka-lotow` | **done** (2026-12-02, `ingest/sources/tui.py`) |
 | 2 | **Coral Travel** (coraltravel.pl) | No: `booking.coraltravel.pl` is a GDS for scheduled and low-cost airlines (Ryanair, Wizz…), no charter seats sold alone; only a timetable without prices | **rejected** (2026-12-02) |
 | 3 | **Exim Tours** (exim.pl) | Yes: "Bilety lotnicze" = BlueVendo widget `aff.exim.pl` | **done** (2026-12-02, `ingest/sources/exim.py`) |
-| 4 | **Anex Tour Poland** (anextour.com.pl) | Yes: `/search/avia`, "Czarter" tab, own airline (Mavi Gök) | **on hold** (2026-12-02): API only prices exact date pairs, see below |
+| 4 | **Anex Tour Poland** (anextour.com.pl) | Yes: `/search/avia`, "Czarter" tab, own airline (Mavi Gök) | **blocked** (2026-12-02): `Prices` answers 401 to a non-browser client; ask Anex for permission/feed |
 | 5 | Grecos (grecos.pl) | No: only a flight timetable, no flight-only sale (Itaka group) | **rejected** (2026-12-02) |
 | – | Enter Air | Airline; sells only seats an operator releases, its terms warn against resellers | skip |
 | – | fly.pl, wakacje.pl | Aggregators of the operators above, no own inventory | skip |
@@ -42,7 +42,7 @@ No schema change needed: segments are already per operator (migration 006).
   arrival side first (it is floated right). Parser rejects a non-Polish departure in case it flips.
 - Winter 2026/27: WAW, KTW, GDN, KRK, POZ, WRO → HRG, RMF, DJE, SSH (all already in `destinations`).
 
-## Anex discovery notes (2026-12-02): on hold
+## Anex discovery notes (2026-12-02): blocked
 - JSON API `https://webapi.anextour.com.pl/Ticket/...`, no cookie or key: `Sources?withCharter=true`
   (origins; Polish ones have `stateISO` "PL"), `Targets?source=<id>` (destinations), `Checkins` /
   `Checkouts?freightBack=true&source=&target=` (bitmap of valid dates from `startDate`, no prices),
@@ -53,8 +53,13 @@ No schema change needed: segments are already per operator (migration 006).
 - 19 routes from 8 Polish airports (GDN, KTW, KRK, POZ, RDO, RZE, WAW, WRO) to AYT, HRG, RMF, SSH,
   BJV, DLM, ADB; 1472 outbound dates in the bitmaps, 317 within 120 days, 141 within 60 days.
 - Full crawl = one request per (route, outbound, return) = thousands per run; even 120 days with
-  7/14-night returns is ~650 requests (Itaka: ~300). Options for the user: a 60-day window with
-  7- and 14-night stays only (~300 requests, consistent sample), or ask Anex for a feed.
+  7/14-night returns is ~650 requests (Itaka: ~300). The user picked a 60-day window with 7/14-night
+  stays (~300 requests).
+- **Blocked:** from Python with our honest User-Agent, `Sources`/`Checkins` answer 200 but `Prices`
+  answers **401** (the same URL works from the browser without cookies, so it gates on browser
+  headers such as Origin/Referer or User-Agent). Spoofing those would disguise the scraper, which the
+  project rules out. Next step: include Anex in the permission e-mails and ask for a feed or for
+  access with our User-Agent.
 
 ## Steps per operator
 1. **Discovery** (skill `rpl-discover`, Claude in Chrome, new tab): find the flight-only search endpoint in
