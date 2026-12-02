@@ -3,6 +3,9 @@
 Drafted 2026-12-02. One operator at a time, same pattern as Itaka (`ingest/sources/itaka.py`, migration 007).
 No schema change needed: segments are already per operator (migration 006).
 
+**Status 2026-12-02: plan done.** TUI (#88), Exim (#89) and Anex (#90) are merged and on production;
+Coral and Grecos rejected. Left: `check-deals` on ~2026-12-09, permission e-mails, open question 1.
+
 ## Candidates
 | Order | Operator | Flight-only sale | Status |
 |---|---|---|---|
@@ -59,35 +62,37 @@ No schema change needed: segments are already per operator (migration 006).
 - Still include Anex in the permission e-mails before going public.
 
 ## Steps per operator
-1. **Discovery** (skill `rpl-discover`, Claude in Chrome, new tab): find the flight-only search endpoint in
+Done for TUI, Exim and Anex (2026-12-02) except the `check-deals` part of step 7 (due ~2026-12-09).
+
+1. [x] **Discovery** (skill `rpl-discover`, Claude in Chrome, new tab): find the flight-only search endpoint in
    network requests; note pagination, request count for a full crawl, required cookies/headers.
    Save a trimmed sample response as `tests/fixtures/<op>_sample.json`.
    Go/no-go: stop if it needs login, a captcha or anything that would mean disguising the scraper.
-2. **Config**: `[<op>]` section in `config/sources.toml` (URL, method, headers, payload template, request cap,
+2. [x] **Config**: `[<op>]` section in `config/sources.toml` (URL, method, headers, payload template, request cap,
    delays). Cookies/tokens only in `.env` + GitHub secrets.
-3. **Parser**: `ingest/sources/<op>.py` with the same interface as `itaka.py` (`crawl`, `parse` → `FlightOffer`,
+3. [x] **Parser**: `ingest/sources/<op>.py` with the same interface as `itaka.py` (`crawl`, `parse` → `FlightOffer`,
    loud `ParseError` on unexpected shape); register in `PARSERS` in `ingest/run.py`.
    `flight_key` uses the operator name, e.g. `tui|KTW|AYT|2027-05-10|2027-05-17`.
-4. **Tests**: `tests/test_<op>.py`: fixture → offers mapping, dedupe within a run, one-way handling.
-5. **Destinations**: new migration seeding IATA codes missing from `destinations` (zone by median flight time,
+4. [x] **Tests**: `tests/test_<op>.py`: fixture → offers mapping, dedupe within a run, one-way handling.
+5. [x] **Destinations**: (TUI: migration 019; Exim, Anex: nothing missing) new migration seeding IATA codes missing from `destinations` (zone by median flight time,
    same rule as 003/007); otherwise they fall back to `default_min_stay_days` (3).
    Query after the first dry run: destinations in the parsed offers without a row.
-6. **Workflow**: own job in `.github/workflows/ingest.yml` with `continue-on-error`, like `itaka`;
+6. [x] **Workflow**: own job in `.github/workflows/ingest.yml` with `continue-on-error`, like `itaka`;
    add it to the deploy job's `needs`. Frontend: per-operator `staleAfterHours` in `web/public/app.js`.
-7. **Verify**: `python -m ingest.run --source <op> --dry-run`, one real run, `ruff check .`, `pyright`,
+7. [ ] **Verify**: `python -m ingest.run --source <op> --dry-run`, one real run, `ruff check .`, `pyright`,
    `pytest`; after ~7 days of history run `check-deals` (cold start: no deals for this operator before that).
-8. **Docs**: CLAUDE.md scope line + data source note; this file's status column.
+8. [x] **Docs**: CLAUDE.md scope line + data source note; this file's status column.
 
 ## Cross-cutting
 - **Actions minutes**: repo is public since ~end of Nov 2026, so standard runners are free. Itaka back to
-  2×/day (done with this plan's PR).
+  2×/day: **done** (2026-12-02).
 - **Same physical flight, several operators**: TUI, Coral, r.pl and Itaka often sell seats on the same
   Enter Air flight. Baselines are per operator, so no double counting; the page may show the same flight
   2–3×. Open decision: group by (origin, dest, dates, flight_no) and show the cheapest operator + others.
-- **Legal**: same as r.pl: ask each operator for permission or an official feed before promoting the site.
+- **Legal** (still to do): same as r.pl: ask each operator for permission or an official feed before promoting the site.
   The repo being public makes this more pressing.
 - **Politeness**: one request at a time per site, random delay, cap per run, stop on 403.
 
 ## Open questions (user)
-1. Grouping duplicates across operators on the page: yes/no?
-2. Frequency for new operators: 1×/day enough, or 2×/day like Itaka?
+1. Grouping duplicates across operators on the page: yes/no? (still open)
+2. ~~Frequency for new operators: 1×/day enough, or 2×/day like Itaka?~~ **Answered:** 2×/day (all new operators run 2×/day).
