@@ -3,7 +3,7 @@
 ## Project in one paragraph
 A free web app that tracks **flight-only charter prices** (no hotels, no packages) from Polish tour
 operators and flags flights that are *genuinely* cheap, with a verifiable proof of the discount.
-Current phase: **proof of concept with r.pl (Rainbow Tours), Itaka, TUI and Exim Tours**. Monetization: free site,
+Current phase: **proof of concept with r.pl (Rainbow Tours), Itaka, TUI, Exim Tours and Anex Tour**. Monetization: free site,
 optional "buy me a coffee" link and ads. Running costs must stay close to zero.
 
 ## Communication
@@ -29,7 +29,8 @@ In scope:
    2026-11-04) Itaka's from the RSC payload of their listing page (`ingest/sources/itaka.py`,
    ~150 requests, twice a day), and (since 2026-12-02) TUI's from its JSON search API
    (`ingest/sources/tui.py`, 12 requests, twice a day), and Exim's from the server-rendered HTML of
-   its BlueVendo booking widget (`ingest/sources/exim.py`, 1 request, twice a day). Same legal note
+   its BlueVendo booking widget (`ingest/sources/exim.py`, 1 request, twice a day), and Anex's from
+   its public SAMO ticket search (`ingest/sources/anex.py`, ~165 requests, twice a day). Same legal note
    as r.pl applies to all of them.
    More operators: skill `add-operator`, plan in `docs/operators-plan.md`.
 2. Storage of raw responses + normalized flights + daily price snapshots in Postgres.
@@ -48,7 +49,7 @@ hotels/packages, mobile app.
 | Layer | Choice | Notes |
 |---|---|---|
 | Ingestion | Python 3.12, `httpx` or `requests`, stdlib `tomllib` | One script, CLI entry point |
-| Scheduling | GitHub Actions cron: r.pl 3×/day, Itaka, TUI and Exim 2×/day in parallel jobs | Public repo: Actions minutes are free; keep runs polite (one request at a time per site) |
+| Scheduling | GitHub Actions cron: r.pl 3×/day, Itaka, TUI, Exim and Anex 2×/day in parallel jobs | Public repo: Actions minutes are free; keep runs polite (one request at a time per site) |
 | Database | Supabase (Postgres, free tier) | Schema via SQL migration files in repo |
 | Transform | Plain SQL (views / SQL functions) in Postgres | No dbt/Airflow in the PoC |
 | Frontend | Static site (Astro or plain HTML + JS) on Vercel | Reads an exported `deals.json`; no public DB access |
@@ -98,7 +99,7 @@ tests/             # unit tests (parser) + SQL tests on synthetic data
 
 ## Business logic (must stay exactly like this unless the user changes it)
 **Segment** = same operator + same origin airport + same destination airport + same departure month.
-(Per operator since 2026-11-04, migration 006: r.pl, Itaka, TUI and Exim sell seats on the same physical
+(Per operator since 2026-11-04, migration 006: r.pl, Itaka, TUI, Exim and Anex sell seats on the same physical
 flights, so a shared baseline would count one flight twice.)
 
 **Sensible stay filter** (applied in the transform layer, before anything else):

@@ -1,4 +1,4 @@
-"""CLI entry point: python -m ingest.run [--source r_pl|itaka|tui|exim] [--dry-run] [--from-file path]."""
+"""CLI entry point: python -m ingest.run [--source r_pl|itaka|tui|exim|anex] [--dry-run] [--from-file path]."""
 
 from __future__ import annotations
 
@@ -17,10 +17,10 @@ from ingest import store
 from ingest.config import load_settings
 from ingest.http_client import PoliteClient
 from ingest.models import ParseError
-from ingest.sources import exim, itaka, r_pl, tui
+from ingest.sources import anex, exim, itaka, r_pl, tui
 from ingest.store import dedupe
 
-PARSERS = {"r_pl": r_pl, "itaka": itaka, "tui": tui, "exim": exim}
+PARSERS = {"r_pl": r_pl, "itaka": itaka, "tui": tui, "exim": exim, "anex": anex}
 WARSAW = ZoneInfo("Europe/Warsaw")
 
 log = logging.getLogger("ingest")
