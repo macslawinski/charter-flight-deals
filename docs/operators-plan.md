@@ -7,8 +7,8 @@ No schema change needed: segments are already per operator (migration 006).
 | Order | Operator | Flight-only sale | Status |
 |---|---|---|---|
 | 1 | **TUI Poland** (tui.pl) | Yes: "Bilety czarterowe" search at `/wyszukiwarka-lotow` | **done** (2026-12-02, `ingest/sources/tui.py`) |
-| 2 | **Coral Travel** (coraltravel.pl) | Yes: separate flight search `booking.coraltravel.pl/FlightV2/Search` (one-way / return, params in URL) | after TUI |
-| 3 | Exim Tours (exim.pl) | Probably (fly.pl used to list Exim "tylko przelot"; old pages) | verify in Chrome |
+| 2 | **Coral Travel** (coraltravel.pl) | No: `booking.coraltravel.pl` is a GDS for scheduled and low-cost airlines (Ryanair, Wizz…), no charter seats sold alone; only a timetable without prices | **rejected** (2026-12-02) |
+| 3 | **Exim Tours** (exim.pl) | Yes: "Bilety lotnicze" = BlueVendo widget `aff.exim.pl` | **done** (2026-12-02, `ingest/sources/exim.py`) |
 | 4 | Anex Tour Poland (anextour.pl) | Unconfirmed; mostly Turkey | verify in Chrome |
 | 5 | Grecos (grecos.pl) | Unconfirmed; Greece only | verify in Chrome |
 | – | Enter Air | Airline; sells only seats an operator releases, its terms warn against resellers | skip |
@@ -31,6 +31,16 @@ No schema change needed: segments are already per operator (migration 006).
 - Origins with flights on 2026-12-02: WAW, KTW, POZ, WRO, GDN, BZG, RZE, KRK (~2200 offers, 17
   destinations; only SSH was missing from `destinations`, migration 019).
 - One-way offers: none seen for AYT; check other destinations.
+
+## Exim discovery notes (2026-12-02)
+- `GET https://aff.exim.pl/index.php?affaction=flightticket&cmd=results&vars[ticketkind][]=3&...`
+  (the iframe behind https://www.exim.pl/bilety-lotnicze). No cookie or token needed; `page` is ignored,
+  one request returns every round trip in `startdatefrom..startdateto` (~600 rows, ~2 MB HTML).
+- `ticketkind` 3 = round trip, 1 = one-way (7 positioning legs; skipped). Price is per person and the
+  same for 1 and 2 adults (checked on 115 flights).
+- Detail block per row has IATA codes and flight numbers; `FID_places` / `FID_dates` list the
+  arrival side first (it is floated right). Parser rejects a non-Polish departure in case it flips.
+- Winter 2026/27: WAW, KTW, GDN, KRK, POZ, WRO → HRG, RMF, DJE, SSH (all already in `destinations`).
 
 ## Steps per operator
 1. **Discovery** (skill `rpl-discover`, Claude in Chrome, new tab): find the flight-only search endpoint in
