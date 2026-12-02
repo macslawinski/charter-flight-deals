@@ -113,7 +113,10 @@ flights, so a shared baseline would count one flight twice.)
   or fewer than `min_history_days` (7) distinct snapshot dates in the window (since 2026-11-05,
   migration 010: one day of history is a cross-section of other flights, not a price drop).
 
-**Deal rule**: `current_price <= baseline * (1 - discount_threshold)` and the flight departs after D.
+**Deal rule**: `current_price <= baseline * (1 - discount_threshold)` and the flight departs after D,
+**and** the flight's own price dropped too: `current_price <= own_avg * (1 - discount_threshold)`, where
+`own_avg` is the same flight's average over the same window; no own history = no deal (since 2026-12-02,
+migration 018: 45 of 133 deals were flights whose price never moved, only cheaper than the month's mix).
 
 **Proof** shown for every deal: current price, baseline (avg and median), threshold price,
 discount %, number of flights and observations in the baseline, window dates. Example:
