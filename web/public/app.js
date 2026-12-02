@@ -148,7 +148,10 @@ function proof(deal, params) {
     el("span", { class: "src" },
       `${pct.format(deal.discount_pct)}% poniżej ${params.baseline_stat === "median" ? "mediany" : "średniej"} ` +
       `(${other}). Policzone z ${deal.baseline_flights} lotów i ${num.format(deal.baseline_obs)} odczytów cen ` +
-      `z dni ${fullDate.format(d(deal.window_start))} – ${fullDate.format(d(deal.window_end))}.`));
+      `z dni ${fullDate.format(d(deal.window_start))} – ${fullDate.format(d(deal.window_end))}.`),
+    deal.own_avg == null ? null : el("span", { class: "src own" },  // null only in pre-018 exports
+      `Ten sam lot kosztował w tym czasie średnio ${money(deal.own_avg)}, dziś jest tańszy o ` +
+      `${pct.format(deal.own_drop_pct)}%.`));
 }
 
 // ---------- price history chart ----------
@@ -287,6 +290,12 @@ function market(deal, params) {
     m.found_date ? `, cena znaleziona ${dayMonth.format(d(m.found_date))}.` : ".");
 }
 
+// window_end is as_of - 1, so this counts days from as_of to departure.
+function lastMinute(deal) {
+  const n = Math.round((d(deal.outbound_date) - d(deal.window_end)) / 86400000) - 1;
+  return n <= 14 ? el("span", { class: "badge" }, n <= 1 ? "Last minute: wylot jutro" : `Last minute: wylot za ${days(n)}`) : null;
+}
+
 function strip(deal, params) {
   const out = d(deal.outbound_date);
   const back = deal.return_date ? d(deal.return_date) : null;
@@ -302,7 +311,7 @@ function strip(deal, params) {
       el("small", {}, deal.flight_no ? `lot ${deal.flight_no.replaceAll("/", "/\u200b")}` : "")),  // break after "/" in "ENT7033/ENT7034"
     el("div", { class: "strip-body" },
       el("h3", {}, `${deal.origin_name} – ${deal.dest_name}`, deal.dest_country ? `, ${deal.dest_country}` : ""),
-      el("p", { class: "when" }, when),
+      el("p", { class: "when" }, when, lastMinute(deal)),
       ruler(deal),
       proof(deal, params),
       historyChart(deal),

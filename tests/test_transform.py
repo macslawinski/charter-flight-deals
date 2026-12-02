@@ -94,6 +94,27 @@ def test_planted_deal_is_found_with_full_proof(db):
     assert d["discount_pct"] == Decimal("21.94")
     assert (d["baseline_flights"], d["baseline_obs"]) == (6, 60)
     assert (d["window_start"], d["window_end"]) == (D - timedelta(days=30), D - timedelta(days=1))
+    assert (d["own_avg"], d["own_drop_pct"]) == (Decimal("1600.00"), Decimal("21.94"))
+
+
+def test_always_cheap_flight_is_not_a_deal(db):
+    # 018: 1000 is 34% under the segment average (1514) but this flight always cost 1000.
+    segment(db, 6)
+    cheap = flight(db, 50)
+    history(db, cheap, 1000)
+    price(db, cheap, D, 1000)
+    assert deals(db) == {}
+    # A real 15% drop of its own price makes it a deal.
+    db.execute("update price_snapshots set price_last = 850 where flight_key = %s and "
+               "snapshot_date = %s", (cheap, D))
+    assert deals(db)[cheap]["own_drop_pct"] == Decimal("15.00")
+
+
+def test_new_flight_without_own_history_is_not_a_deal(db):
+    segment(db, 6)
+    new = flight(db, 60)
+    price(db, new, D, 500)  # first seen today: no own average to drop from
+    assert deals(db) == {}
 
 
 def test_ten_percent_drop_is_not_flagged(db):

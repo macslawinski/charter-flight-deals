@@ -43,7 +43,8 @@ select d.as_of, d.flight_key, f.operator, f.origin_iata, f.dest_iata,
        dest.name as dest_name, dest.country as dest_country,
        f.outbound_date, f.return_date, f.stay_days, f.flight_no,
        d.current_price, d.baseline_avg, d.baseline_median, d.baseline_used, d.threshold_price,
-       d.discount_pct, d.baseline_flights, d.baseline_obs, d.window_start, d.window_end
+       d.discount_pct, d.baseline_flights, d.baseline_obs, d.window_start, d.window_end,
+       d.own_avg, d.own_drop_pct
 from deals d
 join flights f using (flight_key)
 left join destinations dest on dest.iata = f.dest_iata
