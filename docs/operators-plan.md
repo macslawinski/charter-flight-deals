@@ -6,13 +6,30 @@ No schema change needed: segments are already per operator (migration 006).
 ## Candidates
 | Order | Operator | Flight-only sale | Status |
 |---|---|---|---|
-| 1 | **TUI Poland** (tui.pl) | Yes: myTUI help describes buying a charter flight alone (hand luggage only) | next |
+| 1 | **TUI Poland** (tui.pl) | Yes: "Bilety czarterowe" search at `/wyszukiwarka-lotow` | **go** (2026-12-02), see below |
 | 2 | **Coral Travel** (coraltravel.pl) | Yes: separate flight search `booking.coraltravel.pl/FlightV2/Search` (one-way / return, params in URL) | after TUI |
 | 3 | Exim Tours (exim.pl) | Probably (fly.pl used to list Exim "tylko przelot"; old pages) | verify in Chrome |
 | 4 | Anex Tour Poland (anextour.pl) | Unconfirmed; mostly Turkey | verify in Chrome |
 | 5 | Grecos (grecos.pl) | Unconfirmed; Greece only | verify in Chrome |
 | – | Enter Air | Airline; sells only seats an operator releases, its terms warn against resellers | skip |
 | – | fly.pl, wakacje.pl | Aggregators of the operators above, no own inventory | skip |
+
+## TUI discovery notes (2026-12-02)
+- `POST https://www.tui.pl/api/www/search/offers/charter`, JSON body:
+  `{"offerType":"CHARTER","childrenBirthdays":[],"departuresCodes":[],"destinationsCodes":["AYT_CTR"],
+  "numberOfAdults":2,"durationFrom":"1","durationTo":"30","site":"wyszukiwarka-lotow",
+  "metaData":{"page":1,"pageSize":10,"sorting":"price"},"filters":[]}`.
+- Works from Python with our User-Agent, **no cookie and no API key** (the browser also sends a public
+  `tui-api-key` header; not needed, don't store it).
+- Response: `pagination{page,pageSize,totalResults,pagesCount}`, `offers[]` with `departureFlight` /
+  `returnFlight` (`flightNumber`, `airLineCode`, `departure/arrival.{date "dd.mm.yyyy",time,airportCode}`),
+  `duration` (nights), `price.discountPerPersonPrice` (string, PLN per person), `offerCode`.
+- `totalResults` is capped at 1500 without a destination filter, so crawl per destination code (`XXX_CTR`).
+- **Open: pagination is unreliable.** AYT, 72 results: pageSize 10 → 10 offers; pageSize 50 → 22;
+  pageSize 72 → 0; page 8 of 10 → 0. Next step: find a page size / paging scheme that returns all
+  offers (compare offerCodes across pages), and where the destination code list comes from
+  (`/zaawansowana-wyszukiwarka-lotow` lists destinations with "od X zł").
+- One-way offers: none seen for AYT; check other destinations.
 
 ## Steps per operator
 1. **Discovery** (skill `rpl-discover`, Claude in Chrome, new tab): find the flight-only search endpoint in
