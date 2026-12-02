@@ -124,7 +124,7 @@ function progressRow(label, value, max, text) {
 
 function ruler(deal) {
   const lo = Math.min(deal.current_price, deal.threshold_price) * 0.9;
-  const hi = deal.baseline_used * 1.06;
+  const hi = deal.baseline_used * 1.12;  // room for the centered average label near the right edge
   const x = (v) => `${((v - lo) / (hi - lo)) * 100}%`;
   const label = `Średnia ${money(deal.baseline_used)}, próg ${money(deal.threshold_price)}, cena dziś ${money(deal.current_price)}`;
   return el("div", { class: "ruler", role: "img", "aria-label": label },
@@ -299,7 +299,7 @@ function strip(deal, params) {
       el("span", { "aria-hidden": "true" }, deal.origin_iata),
       el("span", { "aria-hidden": "true" }, deal.dest_iata),
       el("small", {}, op.name),
-      el("small", {}, deal.flight_no ? `lot ${deal.flight_no}` : "")),
+      el("small", {}, deal.flight_no ? `lot ${deal.flight_no.replaceAll("/", "/\u200b")}` : "")),  // break after "/" in "ENT7033/ENT7034"
     el("div", { class: "strip-body" },
       el("h3", {}, `${deal.origin_name} – ${deal.dest_name}`, deal.dest_country ? `, ${deal.dest_country}` : ""),
       el("p", { class: "when" }, when),
