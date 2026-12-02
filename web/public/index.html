@@ -6,7 +6,7 @@
   <title>Czarterowe okazje — tanie loty czarterowe z dowodem rabatu</title>
   <meta name="description" content="Loty czarterowe bez hotelu, które są naprawdę tańsze niż zwykle. Przy każdej okazji pokazujemy wyliczenie: cenę, średnią z 30 dni i próg.">
   <link rel="preconnect" href="https://fonts.bunny.net">
-  <link rel="stylesheet" href="https://fonts.bunny.net/css?family=atkinson-hyperlegible:400,700|barlow-condensed:500,600,700&display=swap">
+  <link rel="stylesheet" href="https://fonts.bunny.net/css?family=atkinson-hyperlegible:400,700&display=swap">
   <link rel="stylesheet" href="styles.css">
   <script defer src="app.js"></script>
   <script defer src="/_vercel/insights/script.js"></script>
@@ -14,8 +14,13 @@
 <body>
   <a class="skip" href="#deals">Przejdź do okazji</a>
 
+  <div class="topbar">
+    <p class="brand"><span class="brand-mark" aria-hidden="true"></span>Czarterowe okazje</p>
+    <a href="#jak-liczymy">Jak liczymy</a>
+  </div>
+
   <header class="intro">
-    <p class="brand">Czarterowe okazje</p>
+    <p class="kicker">Tylko przeloty czarterowe · bez hotelu</p>
     <h1>Lot czarterowy jest okazją, gdy kosztuje co najmniej 15% mniej niż zwykle.</h1>
     <p class="rule" aria-label="Reguła okazji: cena dzisiaj mniejsza lub równa 0,85 razy średnia z 30 dni">
       <span class="rule-term">cena dziś</span>
@@ -51,19 +56,19 @@
     <p>Miejsce na reklamę</p>
   </aside>
 
-  <section class="method">
+  <section class="method" id="jak-liczymy">
     <h2>Jak liczymy</h2>
     <dl>
-      <dt>Porównujemy podobne loty</dt>
-      <dd>To samo biuro podróży, to samo lotnisko wylotu, ten sam cel i ten sam miesiąc wylotu. Ceny są za osobę, w obie strony. Ten sam samolot bywa w ofercie obu biur, dlatego każde ma własną średnią.</dd>
-      <dt>Średnia z 30 poprzednich dni</dt>
-      <dd>Bierzemy ceny z dni przed dzisiejszym, więc dzisiejsza obniżka nie zaniża średniej. Każdy lot liczy się raz, niezależnie od tego, ile razy go widzieliśmy.</dd>
-      <dt>Co najmniej 5 lotów</dt>
-      <dd>Jeśli podobnych lotów jest mniej, nie ma z czym porównać, więc nie ogłaszamy okazji.</dd>
-      <dt>Sensowna długość pobytu</dt>
-      <dd id="zones-text">Pomijamy wyjazdy zbyt krótkie jak na odległość, np. 3 dni na Teneryfie.</dd>
-      <dt>Dla porównania: linie regularne</dt>
-      <dd>Przy okazji pokazujemy najtańszy lot linii regularnej bez przesiadek na tej samej trasie, w tym samym miesiącu, przy podobnej długości pobytu. Ceny pochodzą z danych Aviasales (znalezione przez użytkowników w ostatnich dniach) i nie obejmują bagażu rejestrowanego. To tylko kontekst: nie wpływa na to, czy lot uznajemy za okazję.</dd>
+      <div><dt>Porównujemy podobne loty</dt>
+      <dd>To samo biuro podróży, to samo lotnisko wylotu, ten sam cel i ten sam miesiąc wylotu. Ceny są za osobę, w obie strony. Ten sam samolot bywa w ofercie obu biur, dlatego każde ma własną średnią.</dd></div>
+      <div><dt>Średnia z 30 poprzednich dni</dt>
+      <dd>Bierzemy ceny z dni przed dzisiejszym, więc dzisiejsza obniżka nie zaniża średniej. Każdy lot liczy się raz, niezależnie od tego, ile razy go widzieliśmy.</dd></div>
+      <div><dt>Co najmniej 5 lotów</dt>
+      <dd>Jeśli podobnych lotów jest mniej, nie ma z czym porównać, więc nie ogłaszamy okazji.</dd></div>
+      <div><dt>Sensowna długość pobytu</dt>
+      <dd id="zones-text">Pomijamy wyjazdy zbyt krótkie jak na odległość, np. 3 dni na Teneryfie.</dd></div>
+      <div><dt>Dla porównania: linie regularne</dt>
+      <dd>Przy okazji pokazujemy najtańszy lot linii regularnej bez przesiadek na tej samej trasie, w tym samym miesiącu, przy podobnej długości pobytu. Ceny pochodzą z danych Aviasales (znalezione przez użytkowników w ostatnich dniach) i nie obejmują bagażu rejestrowanego. To tylko kontekst: nie wpływa na to, czy lot uznajemy za okazję.</dd></div>
     </dl>
   </section>
 

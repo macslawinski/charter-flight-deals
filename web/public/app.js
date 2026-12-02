@@ -311,7 +311,7 @@ function strip(deal, params) {
       el("span", { class: "now" }, money(deal.current_price)),
       el("span", { class: "per" }, "za osobę, tam i z powrotem"),
       el("span", { class: "off" }, `−${pct.format(deal.discount_pct)}%`),
-      op.url ? el("a", { href: op.url, rel: "noopener", target: "_blank" }, `Sprawdź na ${op.name}`) : null));
+      op.url ? el("a", { class: "cta", href: op.url, rel: "noopener", target: "_blank" }, `Sprawdź na ${op.name}`) : null));
 }
 
 function renderDeals(data) {
