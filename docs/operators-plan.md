@@ -9,8 +9,8 @@ No schema change needed: segments are already per operator (migration 006).
 | 1 | **TUI Poland** (tui.pl) | Yes: "Bilety czarterowe" search at `/wyszukiwarka-lotow` | **done** (2026-12-02, `ingest/sources/tui.py`) |
 | 2 | **Coral Travel** (coraltravel.pl) | No: `booking.coraltravel.pl` is a GDS for scheduled and low-cost airlines (Ryanair, Wizz…), no charter seats sold alone; only a timetable without prices | **rejected** (2026-12-02) |
 | 3 | **Exim Tours** (exim.pl) | Yes: "Bilety lotnicze" = BlueVendo widget `aff.exim.pl` | **done** (2026-12-02, `ingest/sources/exim.py`) |
-| 4 | Anex Tour Poland (anextour.pl) | Unconfirmed; mostly Turkey | verify in Chrome |
-| 5 | Grecos (grecos.pl) | Unconfirmed; Greece only | verify in Chrome |
+| 4 | **Anex Tour Poland** (anextour.com.pl) | Yes: `/search/avia`, "Czarter" tab, own airline (Mavi Gök) | **on hold** (2026-12-02): API only prices exact date pairs, see below |
+| 5 | Grecos (grecos.pl) | No: only a flight timetable, no flight-only sale (Itaka group) | **rejected** (2026-12-02) |
 | – | Enter Air | Airline; sells only seats an operator releases, its terms warn against resellers | skip |
 | – | fly.pl, wakacje.pl | Aggregators of the operators above, no own inventory | skip |
 
@@ -41,6 +41,20 @@ No schema change needed: segments are already per operator (migration 006).
 - Detail block per row has IATA codes and flight numbers; `FID_places` / `FID_dates` list the
   arrival side first (it is floated right). Parser rejects a non-Polish departure in case it flips.
 - Winter 2026/27: WAW, KTW, GDN, KRK, POZ, WRO → HRG, RMF, DJE, SSH (all already in `destinations`).
+
+## Anex discovery notes (2026-12-02): on hold
+- JSON API `https://webapi.anextour.com.pl/Ticket/...`, no cookie or key: `Sources?withCharter=true`
+  (origins; Polish ones have `stateISO` "PL"), `Targets?source=<id>` (destinations), `Checkins` /
+  `Checkouts?freightBack=true&source=&target=` (bitmap of valid dates from `startDate`, no prices),
+  `Prices?source=&target=&checkin=YYYYMMDD&checkout=YYYYMMDD&adult=1&withCharter=true&withRegular=false
+  &currencyInc=4&classId=0&child=0&ages=false&directFlight=false` -> `Tickets_PRICES[]` with IATA
+  codes, flight numbers (`FreightName` "4M 872"), `TotalCost`.
+- `Prices` only answers an **exact** checkin/checkout pair (a wide range returns `[]`).
+- 19 routes from 8 Polish airports (GDN, KTW, KRK, POZ, RDO, RZE, WAW, WRO) to AYT, HRG, RMF, SSH,
+  BJV, DLM, ADB; 1472 outbound dates in the bitmaps, 317 within 120 days, 141 within 60 days.
+- Full crawl = one request per (route, outbound, return) = thousands per run; even 120 days with
+  7/14-night returns is ~650 requests (Itaka: ~300). Options for the user: a 60-day window with
+  7- and 14-night stays only (~300 requests, consistent sample), or ask Anex for a feed.
 
 ## Steps per operator
 1. **Discovery** (skill `rpl-discover`, Claude in Chrome, new tab): find the flight-only search endpoint in
