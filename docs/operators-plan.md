@@ -4,7 +4,7 @@ Drafted 2026-12-02. One operator at a time, same pattern as Itaka (`ingest/sourc
 No schema change needed: segments are already per operator (migration 006).
 
 **Status 2026-12-02: plan done.** TUI (#88), Exim (#89) and Anex (#90) are merged and on production;
-Coral and Grecos rejected. Left: `check-deals` on ~2026-12-09, permission e-mails, open question 1.
+Coral and Grecos rejected. Left: `check-deals` on ~2026-12-09, permission e-mails.
 
 ## Candidates
 | Order | Operator | Flight-only sale | Status |
@@ -94,5 +94,5 @@ Done for TUI, Exim and Anex (2026-12-02) except the `check-deals` part of step 7
 - **Politeness**: one request at a time per site, random delay, cap per run, stop on 403.
 
 ## Open questions (user)
-1. Grouping duplicates across operators on the page: yes/no? (still open)
+1. ~~Grouping duplicates across operators on the page: yes/no?~~ **Answered (2026-12-02):** yes. Match = same route, dates **and** flight number (route+dates alone is often another flight); one card per flight (cheapest deal), other operators' prices listed under it (`also` in deals.json).
 2. ~~Frequency for new operators: 1×/day enough, or 2×/day like Itaka?~~ **Answered:** 2×/day (all new operators run 2×/day).

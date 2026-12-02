@@ -128,6 +128,27 @@ group by dl.flight_key, s.snapshot_date
 order by dl.flight_key, s.snapshot_date
 """
 
+# The same physical flight sold by other operators today: same route, dates and flight number
+# (a route+dates match alone is often a different flight, e.g. ENT4113 vs ENT7019). Cheapest fare
+# per operator; is_deal says whether that operator's own baseline flags it too. Display only.
+_ALSO = """
+with dl as (
+    select f.* from deals d join flights f using (flight_key)
+    where d.as_of = %(as_of)s and f.flight_no is not null
+)
+select dl.flight_key, o.operator, min(s.price_last) as price,
+       bool_or(od.flight_key is not null) as is_deal
+from dl
+join flights o
+  on o.operator <> dl.operator and o.flight_no = dl.flight_no
+ and (o.origin_iata, o.dest_iata, o.outbound_date) = (dl.origin_iata, dl.dest_iata, dl.outbound_date)
+ and o.return_date is not distinct from dl.return_date
+join price_snapshots s on s.flight_key = o.flight_key and s.snapshot_date = %(as_of)s
+left join deals od on od.flight_key = o.flight_key and od.as_of = %(as_of)s
+group by dl.flight_key, o.operator
+order by dl.flight_key, price, o.operator
+"""
+
 # Regular-airline reference per deal (display-only; 005_market_fares.sql).
 _MARKET = "select * from market_reference(%(as_of)s)"
 AVIASALES = "https://www.aviasales.com"
@@ -175,6 +196,7 @@ def build_payload(conn: psycopg.Connection[Any], generated_at: datetime) -> dict
         deals: list[dict[str, Any]] = []
         market: dict[str, dict[str, Any]] = {}
         history: dict[str, list[dict[str, Any]]] = {}
+        also: dict[str, list[dict[str, Any]]] = {}
         segments: dict[str, Any] = {"segments": 0, "ready": 0}
         if as_of is not None:
             deals = [_row(r) for r in cur.execute(_DEALS, {"as_of": as_of}).fetchall()]
@@ -182,6 +204,8 @@ def build_payload(conn: psycopg.Connection[Any], generated_at: datetime) -> dict
             market = {r["flight_key"]: r for r in cur.execute(_MARKET, {"as_of": as_of}).fetchall()}
             for r in cur.execute(_HISTORY, {"as_of": as_of}).fetchall():
                 history.setdefault(r.pop("flight_key"), []).append(_row(r))
+            for r in cur.execute(_ALSO, {"as_of": as_of}).fetchall():
+                also.setdefault(r.pop("flight_key"), []).append(_row(r))
         zones = cur.execute(
             "select zone, min_sensible_stay_days from zones order by min_sensible_stay_days"
         ).fetchall()
@@ -191,6 +215,7 @@ def build_payload(conn: psycopg.Connection[Any], generated_at: datetime) -> dict
         d["dest_name"] = d["dest_name"] or d["dest_iata"]
         d["market"] = _market(market.get(d["flight_key"]))
         d["history"] = history.get(d["flight_key"], [])
+        d["also"] = also.get(d["flight_key"], [])
     return {
         "schema_version": SCHEMA_VERSION,
         "generated_at": _jsonable(generated_at),

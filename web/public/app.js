@@ -293,6 +293,30 @@ function market(deal, params) {
     m.found_date ? `, cena znaleziona ${dayMonth.format(d(m.found_date))}.` : ".");
 }
 
+// Same physical flight at other operators (same route, dates and flight number), cheapest fare each.
+function also(deal) {
+  const others = deal.also ?? [];
+  if (!others.length) return null;
+  const label = (o) => `${operatorInfo(o.operator).name} ${money(o.price)}${o.is_deal ? " (też okazja)" : ""}`;
+  const best = others[0].price < deal.current_price ? others[0] : null;  // sorted by price in export
+  const rest = best ? others.slice(1) : others;
+  return el("p", { class: "also" },
+    best ? el("b", {}, `Ten sam lot taniej: ${label(best)}. `) : null,
+    rest.length ? `${best ? "Sprzedaje go też" : "Ten sam lot sprzedaje też"}: ${rest.map(label).join(", ")}.` : null);
+}
+
+// One card per physical flight: when several operators flag the same flight, keep the cheapest
+// (its also-list names the others). Flights without a number are never merged.
+function onePerFlight(deals) {
+  const best = new Map();
+  for (const x of deals) {
+    const k = x.flight_no ? [x.origin_iata, x.dest_iata, x.outbound_date, x.return_date, x.flight_no].join("|") : x.flight_key;
+    const cur = best.get(k);
+    if (!cur || x.current_price < cur.current_price) best.set(k, x);
+  }
+  return [...best.values()];
+}
+
 // window_end is as_of - 1, so this counts days from as_of to departure.
 function lastMinute(deal) {
   const n = Math.round((d(deal.outbound_date) - d(deal.window_end)) / 86400000) - 1;
@@ -317,6 +341,7 @@ function strip(deal, params) {
       el("p", { class: "when" }, when, lastMinute(deal)),
       ruler(deal),
       proof(deal, params),
+      also(deal),
       historyChart(deal),
       market(deal, params)),
     el("div", { class: "strip-price" },
@@ -368,6 +393,7 @@ async function main() {
   setupDonate();
   try {
     const data = await load();
+    data.deals = onePerFlight(data.deals);
     renderStatus(data);
     renderZones(data);
     setupToolbar(data);

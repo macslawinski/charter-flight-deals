@@ -77,3 +77,24 @@ def test_status_is_reported_per_operator(db):  # noqa: F811
     assert op["last_successful_fetch"] == "2027-01-15T06:00:00Z"
     assert op["last_snapshot_date"] == D.isoformat() and op["last_failed_parse"] is None
     assert "travelpayouts" not in {o["operator"] for o in payload["status"]["operators"]}
+
+
+def test_same_flight_at_other_operator_is_listed_in_also(db):  # noqa: F811
+    keys = [flight(db, i) for i in range(6)]
+    for k in keys:
+        history(db, k, 1600)
+        price(db, k, D, 1600)
+    db.execute("update price_snapshots set price_last = 1249 where flight_key = %s and "
+               "snapshot_date = %s", (keys[0], D))
+    # Same flight no. "0" at test2 (two fares), and a different flight on the same route and dates.
+    for key, no, p in [("test2|a", "0", 1199), ("test2|b", "0", 1299), ("test2|c", "9", 999)]:
+        db.execute("""insert into flights (flight_key, operator, origin_iata, dest_iata, outbound_date,
+                                           return_date, flight_no)
+                      select %s, 'test2', origin_iata, dest_iata, outbound_date, return_date, %s
+                      from flights where flight_key = %s""", (key, no, keys[0]))
+        price(db, key, D, p)
+    db.execute("select refresh_deals(%s)", (D,))
+
+    payload = export_deals.build_payload(db, datetime(2027, 1, 15, 12, tzinfo=UTC))
+    [d] = [d for d in payload["deals"] if d["flight_key"] == keys[0]]
+    assert d["also"] == [{"operator": "test2", "price": 1199.0, "is_deal": False}]
