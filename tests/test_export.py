@@ -33,6 +33,7 @@ def test_payload_contains_deal_with_proof_fields(db):  # noqa: F811
     assert d["baseline_avg"] == 1600.0 and d["threshold_price"] == 1360.0
     assert d["discount_pct"] == 21.94
     assert (d["baseline_flights"], d["baseline_obs"]) == (6, 60)
+    assert (d["own_avg"], d["own_drop_pct"]) == (1600.0, 21.94)
     assert d["dest_name"] == "Test long" and d["origin_name"] == "XXO"
     assert d["stay_days"] == 7 and d["outbound_date"] == "2027-03-10"
     assert payload["status"]["segments_with_baseline"] >= 1

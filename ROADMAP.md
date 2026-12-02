@@ -20,7 +20,8 @@ Operational checklist for Product A (charter flight deals). Rules: `CLAUDE.md`. 
       stay length band (business-rule change, needs your go).
 
 ## Step 3. A reaches its definition of done (~2026-11-18 … 11-25)
-- [ ] 2+ weeks of cron without manual fixes (from 2026-11-04 → earliest **2026-11-18**).
+- [x] 2+ weeks of cron without manual fixes (from 2026-11-04 → earliest **2026-11-18**); one failure,
+      fixed in PR #81 (2026-12-02: 38/40 recent runs green).
 - [ ] C: after 2–3 weeks of data (~**2026-11-25**) tune `discount_threshold` / `window_days` /
       `baseline_stat` with `data:statistical-analysis`; you decide on changes.
 - [ ] C: A1 from PLAN.md (B repo): a handful of logged manual requests to see whether r.pl / Itaka return
