@@ -98,3 +98,53 @@ def test_same_flight_at_other_operator_is_listed_in_also(db):  # noqa: F811
     payload = export_deals.build_payload(db, datetime(2027, 1, 15, 12, tzinfo=UTC))
     [d] = [d for d in payload["deals"] if d["flight_key"] == keys[0]]
     assert d["also"] == [{"operator": "test2", "price": 1199.0, "is_deal": False}]
+
+
+def test_both_operators_flag_same_flight_one_card_cheapest_kept(db):  # noqa: F811
+    keys = [flight(db, i) for i in range(6)]
+    for k in keys:
+        history(db, k, 1600)
+        price(db, k, D, 1600)
+    db.execute("update price_snapshots set price_last = 1249 where flight_key = %s and "
+               "snapshot_date = %s", (keys[0], D))
+    # test2 sells the same flight, spelled with the other airline code, cheaper.
+    db.execute("update flights set flight_no = 'SVI7101/SVI7100' where flight_key = %s", (keys[0],))
+    db.execute("""insert into flights (flight_key, operator, origin_iata, dest_iata, outbound_date,
+                                       return_date, flight_no)
+                  select 'test2|a', 'test2', origin_iata, dest_iata, outbound_date, return_date, '0S7101/0S7100'
+                  from flights where flight_key = %s""", (keys[0],))
+    price(db, "test2|a", D, 1199)
+    db.execute("select refresh_deals(%s)", (D,))
+    # test2 has no baseline of its own here; plant its deal row directly.
+    db.execute("""insert into deals (as_of, flight_key, current_price, baseline_avg, baseline_median,
+                  baseline_used, threshold_price, discount_pct, baseline_flights, baseline_obs,
+                  window_start, window_end)
+                  select as_of, 'test2|a', 1199, baseline_avg, baseline_median,
+                  baseline_used, threshold_price, discount_pct + 3, baseline_flights, baseline_obs,
+                  window_start, window_end from deals where flight_key = %s""", (keys[0],))
+
+    payload = export_deals.build_payload(db, datetime(2027, 1, 15, 12, tzinfo=UTC))
+    cards = [d for d in payload["deals"] if d["flight_key"] in (keys[0], "test2|a")]
+    assert [d["flight_key"] for d in cards] == ["test2|a"]
+    assert cards[0]["also"] == [{"operator": "test", "price": 1249.0, "is_deal": True}]
+
+
+def test_same_flight_normalizes_spelling():
+    sf = export_deals.same_flight
+    assert sf("SVI7101/SVI7100") == sf("0S7101/0S7100") == "0S7101/0S7100"
+    assert sf("TVP7106/LO6284") == sf("3Z7106/LO6284")
+    assert sf("LO071/LO72") == sf("lo 71/LO72") == "LO71/LO72"
+    assert sf("ENT1001/ENT1002") == "ENT1001/ENT1002" and sf("W61461/W61462") == "W61461/W61462"
+    assert sf("ENT1687/3Z7111") != sf("ENT1687/ENT7352")
+
+
+def test_one_per_flight_keeps_cheapest_and_never_merges_numberless():
+    base = {"origin_iata": "KTW", "dest_iata": "AYT", "outbound_date": "2027-03-10",
+            "return_date": None}
+    deals = [
+        {**base, "flight_key": "a", "flight_no": "ENT1/ENT2", "current_price": 1300.0},
+        {**base, "flight_key": "b", "flight_no": "ENT01/ENT2", "current_price": 1200.0},
+        {**base, "flight_key": "c", "flight_no": None, "current_price": 1000.0},
+        {**base, "flight_key": "d", "flight_no": None, "current_price": 1000.0},
+    ]
+    assert [d["flight_key"] for d in export_deals.one_per_flight(deals)] == ["b", "c", "d"]
