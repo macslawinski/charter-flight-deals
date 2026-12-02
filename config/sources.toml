@@ -36,7 +36,7 @@ pakiet_batch_size = 200     # pakietId values per wyszukaj-przylot request (URL 
 # /multitenant/flights path (which itself redirects when requested directly), so redirects are
 # followed: 2 HTTP requests per page, both counted against the cap. ~150 pages per run (fixed 20
 # per page), sorted by departure date so offers don't jump between pages when prices change.
-# Runs once a day while the repo is private (see .github/workflows/ingest.yml).
+# Runs twice a day (see .github/workflows/ingest.yml).
 [sources.itaka]
 operator = "itaka"
 enabled = true
@@ -49,6 +49,25 @@ max_requests_per_run = 450  # 2 per page (redirect + page) x max_pages 220, plus
 [sources.itaka.payload]
 adults = 1                  # price per person = pricePerPerson for a single adult
 max_pages = 220             # safety cap; ~150 pages as of 2026-11-04
+
+# TUI Poland charter flights ("Bilety czarterowe", https://www.tui.pl/wyszukiwarka-lotow).
+# Undocumented JSON API, discovered 2026-12-02, no cookie or API key needed. One POST per departure
+# airport (one page of up to 1500; paging is broken), ~2200 offers from 8 airports = 12 requests
+# per run (~1 MB each); see ingest/sources/tui.py for the quirks.
+[sources.tui]
+operator = "tui"
+enabled = true
+method = "POST"
+url = "https://www.tui.pl/api/www/search/offers/charter"
+headers = { "Accept" = "application/json" }
+max_requests_per_run = 30
+
+[sources.tui.payload]
+adults = 1                  # price per person = discountPerPersonPrice for a single adult
+duration_from = 1           # nights; the stay filter happens in SQL, so fetch everything
+duration_to = 30
+# Origins with flights on 2026-12-02 first; the rest returned 0 then (1 request each, seasonal).
+origins = ["WAW", "KTW", "POZ", "WRO", "GDN", "BZG", "RZE", "KRK", "WMI", "LUZ", "SZZ", "LCJ"]
 
 # Reference prices of regular airlines (display-only, see db/migrations/005_market_fares.sql).
 # Official Travelpayouts / Aviasales Data API, free affiliate token in .env. Cached prices found

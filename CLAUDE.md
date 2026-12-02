@@ -3,7 +3,7 @@
 ## Project in one paragraph
 A free web app that tracks **flight-only charter prices** (no hotels, no packages) from Polish tour
 operators and flags flights that are *genuinely* cheap, with a verifiable proof of the discount.
-Current phase: **proof of concept with r.pl (Rainbow Tours) and Itaka**. Monetization: free site,
+Current phase: **proof of concept with r.pl (Rainbow Tours), Itaka and TUI**. Monetization: free site,
 optional "buy me a coffee" link and ads. Running costs must stay close to zero.
 
 ## Communication
@@ -27,7 +27,9 @@ optional "buy me a coffee" link and ads. Running costs must stay close to zero.
 In scope:
 1. Ingestion of r.pl flight-only offers from their (undocumented) JSON endpoint, and (since
    2026-11-04) Itaka's from the RSC payload of their listing page (`ingest/sources/itaka.py`,
-   ~150 requests, twice a day). Same legal note as r.pl applies to Itaka.
+   ~150 requests, twice a day), and (since 2026-12-02) TUI's from its JSON search API
+   (`ingest/sources/tui.py`, 12 requests, twice a day). Same legal note as r.pl applies to both.
+   More operators: skill `add-operator`, plan in `docs/operators-plan.md`.
 2. Storage of raw responses + normalized flights + daily price snapshots in Postgres.
 3. Transformation: rolling baseline, 15% deal rule, sensible-stay filter.
 4. A minimal public page listing current deals with the "math proof".
@@ -37,14 +39,14 @@ In scope:
    `market_fetches`, `airlines`, function `market_reference(as_of)`. Legal sources only: no
    scraping of Ryanair / Wizz / Google Flights.
 
-Out of scope (for now): operators beyond r.pl and Itaka, user accounts, alerts/notifications,
+Out of scope (for now): operators not yet added via `add-operator`, user accounts, alerts/notifications,
 hotels/packages, mobile app.
 
 ## Tech stack
 | Layer | Choice | Notes |
 |---|---|---|
 | Ingestion | Python 3.12, `httpx` or `requests`, stdlib `tomllib` | One script, CLI entry point |
-| Scheduling | GitHub Actions cron: r.pl 3×/day, Itaka 2×/day in a parallel job | Public repo: Actions minutes are free; keep runs polite (one request at a time per site) |
+| Scheduling | GitHub Actions cron: r.pl 3×/day, Itaka and TUI 2×/day in parallel jobs | Public repo: Actions minutes are free; keep runs polite (one request at a time per site) |
 | Database | Supabase (Postgres, free tier) | Schema via SQL migration files in repo |
 | Transform | Plain SQL (views / SQL functions) in Postgres | No dbt/Airflow in the PoC |
 | Frontend | Static site (Astro or plain HTML + JS) on Vercel | Reads an exported `deals.json`; no public DB access |
@@ -94,7 +96,7 @@ tests/             # unit tests (parser) + SQL tests on synthetic data
 
 ## Business logic (must stay exactly like this unless the user changes it)
 **Segment** = same operator + same origin airport + same destination airport + same departure month.
-(Per operator since 2026-11-04, migration 006: r.pl and Itaka sell seats on the same physical
+(Per operator since 2026-11-04, migration 006: r.pl, Itaka and TUI sell seats on the same physical
 flights, so a shared baseline would count one flight twice.)
 
 **Sensible stay filter** (applied in the transform layer, before anything else):
