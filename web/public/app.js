@@ -10,6 +10,7 @@ const CONFIG = {
     itaka: { name: "Itaka", url: "https://www.itaka.pl/bilety-lotnicze/", staleAfterHours: 30 },
     tui: { name: "TUI", url: "https://www.tui.pl/wyszukiwarka-lotow", staleAfterHours: 30 },
     exim: { name: "Exim Tours", url: "https://www.exim.pl/bilety-lotnicze", staleAfterHours: 30 },
+    anex: { name: "Anex Tour", url: "https://anextour.com.pl/search/avia", staleAfterHours: 30 },
   },
 };
 const operatorInfo = (code) => CONFIG.operators[code] ?? { name: code, url: null, staleAfterHours: 20 };

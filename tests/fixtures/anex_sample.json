@@ -1,0 +1,23 @@
+{
+ "bundle_version": 1,
+ "operator": "anex",
+ "passengers": 1,
+ "fetched_for": "2026-12-02",
+ "truncated": false,
+ "fetch_error": null,
+ "error": null,
+ "requests": [
+  {
+   "source": "1885.6",
+   "target": "1179.5",
+   "checkin": "2027-04-10",
+   "checkout": "2027-04-17",
+   "flights": [
+    "<div class=\"flight\"> <span class=\"day-date\">10.04.2027</span> <div class=\"air-info\"> 4M 872 (Y) class=\"no-stops\" <span class=\"abbr\">WAW</span> <span class=\"abbr\">AYT</span> <div class=\"info-block right\"> <span class=\"day-date\">17.04.2027</span> <div class=\"air-info\"> 4M 871 (Y) class=\"no-stops\" <span class=\"abbr\">AYT</span> <span class=\"abbr\">WAW</span> data-cat-price=\"1320\" data-cat-currency=\"4\"",
+    "<div class=\"flight\"> <span class=\"day-date\">11.04.2027</span> <div class=\"air-info\"> 4M 872 (Y) class=\"no-stops\" <span class=\"abbr\">WAW</span> <span class=\"abbr\">AYT</span> <div class=\"info-block right\"> <span class=\"day-date\">18.04.2027</span> <div class=\"air-info\"> 4M 871 (Y) class=\"no-stops\" <span class=\"abbr\">AYT</span> <span class=\"abbr\">WAW</span> data-cat-price=\"1320\" data-cat-currency=\"4\"",
+    "<div class=\"flight\"> <span class=\"day-date\">10.04.2027</span> <div class=\"air-info\"> 4M 872 (Y) class=\"no-stops\" <span class=\"abbr\">WAW</span> <span class=\"abbr\">AYT</span> <div class=\"info-block right\"> <span class=\"day-date\">18.04.2027</span> <div class=\"air-info\"> 4M 871 (Y) class=\"no-stops\" <span class=\"abbr\">AYT</span> <span class=\"abbr\">WAW</span> data-cat-price=\"1375\" data-cat-currency=\"4\"",
+    "<div class=\"flight\"> <span class=\"day-date\">11.04.2027</span> <div class=\"air-info\"> 4M 872 (Y) class=\"no-stops\" <span class=\"abbr\">WAW</span> <span class=\"abbr\">AYT</span> <div class=\"info-block right\"> <span class=\"day-date\">17.04.2027</span> <div class=\"air-info\"> 4M 871 (Y) class=\"no-stops\" <span class=\"abbr\">AYT</span> <span class=\"abbr\">WAW</span> data-cat-price=\"1375\" data-cat-currency=\"4\""
+   ]
+  }
+ ]
+}

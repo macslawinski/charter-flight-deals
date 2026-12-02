@@ -84,6 +84,27 @@ max_requests_per_run = 5
 adults = 1                  # "Cena za osobę" for a single adult
 horizon_days = 365          # vars[startdateto] = today + horizon_days
 
+# Anex Tour Poland charter flights (own airline Mavi Gok, https://anextour.com.pl/search/avia).
+# Discovered 2026-12-02. Prices come from the public SAMO ticket search (search.anextour.com.pl);
+# the site's own webapi price endpoint answers 401 to non-browser clients and is NOT used. The
+# webapi metadata endpoints (origins, destinations, date bitmaps) answer us normally. One run =
+# ~50 metadata + ~250 PRICES requests (60-day horizon, ~7 and ~14 nights); see ingest/sources/anex.py.
+[sources.anex]
+operator = "anex"
+enabled = true
+method = "GET"
+url = "https://search.anextour.com.pl/tickets"
+follow_redirects = true
+max_requests_per_run = 450
+min_delay_seconds = 1.5
+max_delay_seconds = 3.0
+
+[sources.anex.payload]
+meta_url = "https://webapi.anextour.com.pl/Ticket"
+adults = 1                  # data-cat-price for a single adult = price per person
+horizon_days = 60           # outbound dates within today + horizon_days (user's choice, 2026-12-02)
+stays = [7, 14]             # nights; each +-2 days via CHECKIN_DELTA / CHECKOUT_DELTA
+
 # Reference prices of regular airlines (display-only, see db/migrations/005_market_fares.sql).
 # Official Travelpayouts / Aviasales Data API, free affiliate token in .env. Cached prices found
 # by Aviasales users in the last days, so coverage is good 1-3 months ahead and thin beyond.
