@@ -7,7 +7,7 @@ const CONFIG = {
   // (one missed run plus queue delay: r.pl runs every 8 h, Itaka once a day at 00:17 UTC).
   operators: {
     r_pl: { name: "r.pl", url: "https://r.pl/bilety-czarterowe", staleAfterHours: 20 },
-    itaka: { name: "Itaka", url: "https://www.itaka.pl/bilety-lotnicze/", staleAfterHours: 50 },
+    itaka: { name: "Itaka", url: "https://www.itaka.pl/bilety-lotnicze/", staleAfterHours: 30 },
   },
 };
 const operatorInfo = (code) => CONFIG.operators[code] ?? { name: code, url: null, staleAfterHours: 20 };

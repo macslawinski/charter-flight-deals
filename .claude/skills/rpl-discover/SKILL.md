@@ -1,6 +1,6 @@
 ---
 name: rpl-discover
-description: Discover or re-verify the undocumented r.pl (Rainbow Tours) flight-only JSON endpoint with Claude in Chrome and turn it into config/sources.toml, a test fixture and the parser in ingest/sources/r_pl.py. Use whenever the task is finding the r.pl API, filling in the r.pl source, the ingest starts failing with ParseError / unexpected shape / 4xx, r.pl changed its site, or the user says things like "znajdź endpoint", "r.pl przestało działać", "zmienił się format odpowiedzi". Also the template for adding another operator (Itaka etc.).
+description: Discover or re-verify the undocumented r.pl (Rainbow Tours) flight-only JSON endpoint with Claude in Chrome and turn it into config/sources.toml, a test fixture and the parser in ingest/sources/r_pl.py. Use whenever the task is finding the r.pl API, filling in the r.pl source, the ingest starts failing with ParseError / unexpected shape / 4xx, r.pl changed its site, or the user says things like "znajdź endpoint", "r.pl przestało działać", "zmienił się format odpowiedzi". For adding a brand-new operator use add-operator (it reuses these steps).
 ---
 
 # r.pl endpoint discovery / re-verification
