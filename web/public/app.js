@@ -330,7 +330,8 @@ function strip(deal, params) {
       el("small", {}, op.name),
       el("small", {}, deal.flight_no ? `lot ${deal.flight_no.replaceAll("/", "/\u200b")}` : "")),  // break after "/" in "ENT7033/ENT7034"
     el("div", { class: "strip-body" },
-      el("h3", {}, `${deal.origin_name} – ${deal.dest_name}`, deal.dest_country ? `, ${deal.dest_country}` : ""),
+      el("h3", {}, `${deal.origin_name} – ${deal.dest_name}`, deal.dest_country ? `, ${deal.dest_country}` : "",
+        deal.deal_since === deal.as_of ? el("span", { class: "badge" }, "nowa") : null),
       el("p", { class: "when" }, when, lastMinute(deal)),
       ruler(deal),
       proof(deal, params),
