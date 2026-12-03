@@ -76,7 +76,9 @@ def main(argv: list[str] | None = None) -> int:
 
     truncated = bool(bundle.get("truncated")) if isinstance(bundle, dict) else False
     if truncated:
-        log.error("run hit max_requests_per_run; data is incomplete")
+        # sources set fetch_error when a request failed (e.g. 403); otherwise the request cap was hit
+        reason = bundle.get("fetch_error") or "hit max_requests_per_run"
+        log.error("crawl stopped early (%s); data is incomplete", reason)
 
     if args.dry_run:
         offers = dedupe(source_mod.parse(bundle, observed_at))
