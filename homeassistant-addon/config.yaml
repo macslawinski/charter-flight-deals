@@ -1,0 +1,10 @@
+name: Charter deals - Anex ingest
+version: "0.1.0"          # bump to see "Update" in HA; for code-only changes "Rebuild" is enough
+slug: charter_anex
+description: One Anex Tour crawl into Supabase, then exits. Started by an HA automation twice a day.
+arch:
+  - amd64
+startup: once             # runs to completion, no watchdog
+boot: manual              # only the automation starts it
+map:
+  - homeassistant_config:ro   # /homeassistant/charter-flight-deals/.env (DATABASE_URL)

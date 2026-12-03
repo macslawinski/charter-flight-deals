@@ -49,7 +49,7 @@ hotels/packages, mobile app.
 | Layer | Choice | Notes |
 |---|---|---|
 | Ingestion | Python 3.12, `httpx` or `requests`, stdlib `tomllib` | One script, CLI entry point |
-| Scheduling | Supabase pg_cron → GitHub Actions `workflow_dispatch` (migration 020; GitHub `schedule` was unreliable): r.pl 3×/day, Itaka, TUI, Exim and Anex 2×/day in parallel jobs | Public repo: Actions minutes are free; keep runs polite (one request at a time per site) |
+| Scheduling | Supabase pg_cron → GitHub Actions `workflow_dispatch` (migration 020; GitHub `schedule` was unreliable): r.pl 3×/day, Itaka, TUI and Exim 2×/day in parallel jobs; Anex 2×/day from a Home Assistant add-on at home (`homeassistant-addon/`, its API 403s GitHub runners; deploy `homeassistant-addon/deploy.ps1`) | Public repo: Actions minutes are free; keep runs polite (one request at a time per site) |
 | Database | Supabase (Postgres, free tier) | Schema via SQL migration files in repo |
 | Transform | Plain SQL (views / SQL functions) in Postgres | No dbt/Airflow in the PoC |
 | Frontend | Static site (Astro or plain HTML + JS) on Vercel | Reads an exported `deals.json`; no public DB access |
