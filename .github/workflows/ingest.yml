@@ -120,6 +120,22 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
 
+  # Alert: fails 7 days before the pg_cron dispatch token expires; GitHub emails the token owner
+  # (runs are dispatched with their token). Not in web's `needs`, so the deploy is unaffected.
+  token-expiry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      EXPIRES: "2027-03-03"
+    steps:
+      - run: |
+          left=$(( ($(date -ud "$EXPIRES" +%s) - $(date -u +%s)) / 86400 ))
+          echo "github_dispatch_token expires $EXPIRES ($left days left)"
+          if [ "$left" -le 7 ]; then
+            echo "::error::github_dispatch_token expires $EXPIRES. New fine-grained token (this repo, Actions: read and write), then in Supabase: select vault.update_secret((select id from vault.secrets where name = 'github_dispatch_token'), '<token>'); and update EXPIRES here."
+            exit 1
+          fi
+
   # Deploy once all crawls are done (Itaka/TUI/Exim/Anex may be skipped); not when r.pl failed.
   web:
     needs: [rpl, itaka, tui, exim, anex]
