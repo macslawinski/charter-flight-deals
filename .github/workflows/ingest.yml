@@ -8,19 +8,14 @@ on:
         type: boolean
         default: false
       itaka:
-        description: "Also crawl Itaka, TUI and Exim (otherwise only on the 00:17 and 16:17 UTC crons)"
+        description: "Also crawl Itaka, TUI, Exim and Anex (otherwise r.pl only)"
         type: boolean
         default: false
-  schedule:
-    # r.pl three times a day (~110 requests, ~12 min), Itaka twice (~150 pages, ~18 min) in a
-    # parallel job: different sites, so each still gets one polite request at a time.
-    # The repo is public, so Actions minutes are free.
-    # 00:17 UTC is the first run of a new Europe/Warsaw snapshot_date, so the new day's deals
-    # include both operators from the start. The Itaka job matches the schedule string, not the
-    # clock, so a run delayed in GitHub's queue still counts. Exit code 3 (request cap hit, data
-    # incomplete) fails the step.
-    - cron: "17 0,16 * * *"   # r.pl + Itaka + TUI + Exim
-    - cron: "17 8 * * *"      # r.pl only
+  # No `schedule:` here: GitHub skipped or delayed cron runs by hours. The clock is pg_cron in
+  # Supabase (db/migrations/020_ingest_dispatch_cron.sql): 00:17 and 16:17 UTC all operators
+  # (itaka=true), 08:17 r.pl only. r.pl and the other sites run in parallel jobs: different
+  # sites, so each still gets one polite request at a time. Exit code 3 (request cap hit, data
+  # incomplete) fails the step.
 
 concurrency:
   group: ingest
@@ -39,7 +34,7 @@ jobs:
           cache-dependency-path: pyproject.toml
       - run: pip install -e .
       - run: python -m ingest.run --source r_pl
-        if: ${{ !inputs.market_only }}  # null on cron runs -> r.pl crawl runs
+        if: ${{ !inputs.market_only }}
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           RPL_COOKIE: ${{ secrets.RPL_COOKIE }}
@@ -56,7 +51,7 @@ jobs:
   # Second operator, independent of r.pl: continue-on-error so an Itaka failure doesn't block
   # the deploy.
   itaka:
-    if: ${{ !inputs.market_only && (inputs.itaka || github.event.schedule == '17 0,16 * * *') }}
+    if: ${{ !inputs.market_only && inputs.itaka }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -74,7 +69,7 @@ jobs:
 
   # Third operator, same schedule as Itaka (12 requests, ~2 min).
   tui:
-    if: ${{ !inputs.market_only && (inputs.itaka || github.event.schedule == '17 0,16 * * *') }}
+    if: ${{ !inputs.market_only && inputs.itaka }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -92,7 +87,7 @@ jobs:
 
   # Fourth operator, same schedule (1 request, ~1 min).
   exim:
-    if: ${{ !inputs.market_only && (inputs.itaka || github.event.schedule == '17 0,16 * * *') }}
+    if: ${{ !inputs.market_only && inputs.itaka }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -109,7 +104,7 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
 
   anex:
-    if: ${{ !inputs.market_only && (inputs.itaka || github.event.schedule == '17 0,16 * * *') }}
+    if: ${{ !inputs.market_only && inputs.itaka }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
