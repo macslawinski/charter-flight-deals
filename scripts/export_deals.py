@@ -45,7 +45,10 @@ select d.as_of, d.flight_key, f.operator, f.origin_iata, f.dest_iata,
        f.outbound_date, f.return_date, f.stay_days, f.flight_no,
        d.current_price, d.baseline_avg, d.baseline_median, d.baseline_used, d.threshold_price,
        d.discount_pct, d.baseline_flights, d.baseline_obs, d.window_start, d.window_end,
-       d.own_avg, d.own_drop_pct
+       d.own_avg, d.own_drop_pct,
+       -- first day this flight was a deal (for "newest" sorting); shortcut: ignores gaps between
+       -- deal days, upgrade to the current streak if re-flagged deals should count as new
+       (select min(d2.as_of) from deals d2 where d2.flight_key = d.flight_key) as deal_since
 from deals d
 join flights f using (flight_key)
 left join destinations dest on dest.iata = f.dest_iata

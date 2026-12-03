@@ -353,6 +353,7 @@ function renderDeals(data) {
     discount: (a, b) => b.discount_pct - a.discount_pct || a.current_price - b.current_price,
     price: (a, b) => a.current_price - b.current_price,
     date: (a, b) => a.outbound_date.localeCompare(b.outbound_date),
+    newest: (a, b) => (b.deal_since ?? b.as_of).localeCompare(a.deal_since ?? a.as_of) || b.discount_pct - a.discount_pct,
   }[sort];
   rows.sort(by);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
