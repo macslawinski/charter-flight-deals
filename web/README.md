@@ -18,7 +18,9 @@ python -m http.server 8765 -d web --bind 127.0.0.1
 paths, so preview them with `python -m http.server 8766 -d web/public` and open
 `/trasy/<slug>.html`. `SITE_URL` (default the vercel.app domain) sets absolute URLs.
 
-`public/og.png` is the 1200x630 link-preview image; its source is `og/og.html` (not deployed):
+Each route page has its own preview image `public/trasy/og/<slug>.png` (route, lowest price,
+today's deals), drawn by `scripts/og_image.py` with Pillow (`pip install -e ".[site]"`) and the
+Atkinson Hyperlegible font in `scripts/fonts/` (SIL OFL). `public/og.png` is the 1200x630 link-preview image; its source is `og/og.html` (not deployed):
 open it in a 1200x630 viewport and screenshot. `index.html` has its absolute URL hardcoded, so
 change it together with `SITE_URL` when the site gets a domain.
 

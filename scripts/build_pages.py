@@ -31,6 +31,8 @@ sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 from export_deals import ORIGINS, route_slug, slugify
+from og_image import route_image
+from PIL import Image
 
 from ingest import store
 from ingest.config import load_settings
@@ -138,7 +140,8 @@ def stay(n: int | None) -> str:
     return "" if n is None else f"{n} {'dzień' if n == 1 else 'dni'}"
 
 
-def page(title: str, description: str, canonical: str, body: str, scripts: str = "") -> str:
+def page(title: str, description: str, canonical: str, body: str, scripts: str = "",
+         image: str = "/og.png") -> str:
     return f"""<!doctype html>
 <html lang="pl">
 <head>
@@ -151,10 +154,10 @@ def page(title: str, description: str, canonical: str, body: str, scripts: str =
   <meta property="og:locale" content="pl_PL">
   <meta property="og:title" content="{escape(title)}">
   <meta property="og:description" content="{escape(description)}">
-  <meta property="og:image" content="{SITE_URL}/og.png">
+  <meta property="og:image" content="{SITE_URL}{image}">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Czarterowe okazje: loty czarterowe naprawdę tańsze niż zwykle. Cena dziś ≤ 0,85 × średnia z 30 dni.">
+  <meta property="og:image:alt" content="{escape(title)}">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="alternate" type="application/rss+xml" title="Czarterowe okazje" href="/feed.xml">
   <link rel="preconnect" href="https://fonts.bunny.net">
@@ -258,7 +261,23 @@ def render_route(slug: str, rows: list[dict[str, Any]], as_of: date,
 {related}  </main>
   <script type="application/json" id="route-data">{data_json}</script>
 """
-    return page(title, desc, f"{SITE_URL}/trasy/{slug}", body, '  <script defer src="/route.js"></script>\n')
+    return page(title, desc, f"{SITE_URL}/trasy/{slug}", body, '  <script defer src="/route.js"></script>\n',
+                image=f"/trasy/og/{slug}.png")
+
+
+def route_og(rows: list[dict[str, Any]], as_of: date) -> Image.Image:
+    """Link-preview image of a route page: route, lowest price, dates, today's deals."""
+    r0, s = rows[0], summary(rows)
+    country = f" · {r0['dest_country']}" if r0["dest_country"] else ""
+    ops = ", ".join(sorted({op_name(r["operator"]) for r in rows}))
+    return route_image(
+        title=f"{origin_name(r0['origin_iata'])} – {r0['dest_name']}",
+        kicker=f"Loty czarterowe z {origin_gen(r0['origin_iata'])}{country}",
+        price=zl(s["min"]),
+        details=f"za osobę w obie strony · {plural(s['n'], 'termin', 'terminy', 'terminów')} · "
+                f"najtaniej: {s['best_month']}",
+        badge=f"{plural(s['deals'], 'okazja', 'okazje', 'okazji')} dziś" if s["deals"] else None,
+        footer=f"Ceny z {day(as_of)} · {ops}")
 
 
 def deal_anchor(r: dict[str, Any]) -> str:
@@ -428,6 +447,8 @@ def build(out: Path, rows: list[dict[str, Any]], payload: dict[str, Any], as_of:
     for d in dirs.values():
         shutil.rmtree(d, ignore_errors=True)  # pages that ended must not linger
         d.mkdir(parents=True)
+    og_dir = dirs["trasy"] / "og"
+    og_dir.mkdir()
     by_origin: dict[str, dict[str, list[dict[str, Any]]]] = defaultdict(dict)
     by_dest: dict[str, dict[str, list[dict[str, Any]]]] = defaultdict(dict)
     for slug, rs in routes.items():
@@ -435,6 +456,8 @@ def build(out: Path, rows: list[dict[str, Any]], payload: dict[str, Any], as_of:
         by_dest[dest_slug(rs[0])][slug] = rs
         (dirs["trasy"] / f"{slug}.html").write_text(
             render_route(slug, rs, as_of, related_links(slug, rs, routes)), encoding="utf-8")
+        # 64-colour palette: flat colours + anti-aliased text, ~5x smaller than RGB
+        route_og(rs, as_of).quantize(colors=64).save(og_dir / f"{slug}.png", optimize=True)
     (dirs["trasy"] / "index.html").write_text(render_index(routes, as_of), encoding="utf-8")
     paths = [f"/trasy/{s}" for s in routes]
     for code, rs in by_origin.items():

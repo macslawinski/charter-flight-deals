@@ -43,7 +43,7 @@ def test_route_page_has_prices_calendar_data_and_safe_links():
             row(date(2027, 2, 3), "1499", op="tui", url="javascript:alert(1)")]
     html = build_pages.render_route("katowice-hurghada-hrg", rows, AS_OF)
     assert "<h1>Katowice – Hurghada</h1>" in html
-    assert f'<meta property="og:image" content="{build_pages.SITE_URL}/og.png">' in html
+    assert f'<meta property="og:image" content="{build_pages.SITE_URL}/trasy/og/katowice-hurghada-hrg.png">' in html
     assert "999 zł" in html and "Najtańszy miesiąc wylotu: styczeń 2027" in html
     assert "Okazje na tej trasie" in html
     assert 'href="https://r.pl/x?a=1&amp;b=2"' in html
@@ -74,6 +74,9 @@ def test_build_writes_pages_index_feed_sitemap(tmp_path):
     assert build_pages.build(tmp_path, rows, payload, AS_OF) == 2
     assert not (tmp_path / "trasy" / "old-route.html").exists()
     assert (tmp_path / "trasy" / "katowice-hurghada-hrg.html").exists()
+    from PIL import Image
+    with Image.open(tmp_path / "trasy" / "og" / "katowice-hurghada-hrg.png") as img:
+        assert img.size == (1200, 630)
     assert "Szarm el-Szejk" in (tmp_path / "trasy" / "index.html").read_text(encoding="utf-8")
 
     rss = ET.parse(tmp_path / "feed.xml").getroot()
