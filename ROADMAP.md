@@ -34,7 +34,3 @@ Operational checklist for Product A (charter flight deals). Rules: `CLAUDE.md`. 
 - Operators added: TUI, Exim (2026-12-02), Anex (Home Assistant add-on at home).
 - Donation link and ad slot placeholders on the page (definition of done).
 - Deals page: sort by newest, "nowa" badge (PRs #98, #99).
-
-## Later (on hold, needs your go)
-- Family deal alerts (changes A's "no notifications" scope).
-- A "flying with kids" toggle in A (PLAN.md A3–A4, B repo).
