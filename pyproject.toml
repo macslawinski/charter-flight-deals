@@ -14,6 +14,10 @@ dependencies = [
 dev = [
     "pytest>=8",
     "ruff>=0.6",
+    "Pillow>=10",
+]
+site = [  # scripts/build_pages.py (route preview images); not needed for ingestion
+    "Pillow>=10",
 ]
 
 [project.scripts]

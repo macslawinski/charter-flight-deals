@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -e .
+      - run: pip install -e ".[site]"
       - run: python scripts/export_deals.py --out web/public/deals.json
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
