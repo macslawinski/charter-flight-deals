@@ -15,8 +15,6 @@ Operational checklist for Product A (charter flight deals). Rules: `CLAUDE.md`. 
       15% / 30 days (r.pl: 90 deals at 15%, 70 at 20%; 74% of deals depart within 14 days).
 - [ ] C: first deals for TUI, Exim and Anex (data since 2026-12-02, so ~7 days of history from 2026-12-09):
       `check-deals` with full verification of a few.
-- [ ] C: A1 from PLAN.md (B repo): a handful of logged manual requests to see whether r.pl / Itaka return
-      infant/child prices (decides the family price, A2).
 - [ ] U: pick a donation service (e.g. buycoffee.to) → C: set `donateUrl` in `web/public/app.js`
       (the link stays hidden while it is null).
 

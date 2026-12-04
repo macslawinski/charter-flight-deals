@@ -54,6 +54,7 @@ can't confirm itself. Compare with the stored row; check:
 - window is `[as_of - window_days, as_of - 1]` (today's prices excluded);
 - one vote per flight (per-flight average first, then across flights);
 - `current_price <= baseline_used * (1 - discount_threshold)` and departure is after `as_of`;
+- own price drop (migration 018): `current_price <= own_avg * (1 - discount_threshold)`; no own history = no deal;
 - proof fields (avg, median, threshold price, %, flights, obs, window) match.
 
 Mismatch beyond rounding (> 1 zł or > 0.1 pp) = bug: report the flight_key, both values, and which

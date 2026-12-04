@@ -100,7 +100,9 @@ def _fare(seg: Segment, item: Any, where: str) -> MarketFare | None:
     if not all(isinstance(t, int) and t >= 0 for t in (transfers, return_transfers)):
         raise ParseError(f"{where}: bad transfers {transfers!r}/{return_transfers!r}")
     if not isinstance(airline, str) or len(airline) != 2:
-        raise ParseError(f"{where}: bad airline {airline!r}")
+        # One odd record (e.g. 'SVI' on 2026-12-04) must not drop the whole day's reference prices.
+        log.warning("%s: bad airline %r, skipped", where, airline)
+        return None
     if ret < outbound:
         raise ParseError(f"{where}: return {ret} before departure {outbound}")
     if outbound.replace(day=1) != seg.dep_month:
