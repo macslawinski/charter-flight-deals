@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["web/**", "scripts/export_deals.py", ".github/workflows/web.yml"]
+    paths: ["web/**", "scripts/export_deals.py", "scripts/build_pages.py", ".github/workflows/web.yml"]
 
 concurrency:
   group: web-deploy
@@ -29,6 +29,9 @@ jobs:
           python-version: "3.12"
       - run: pip install -e .
       - run: python scripts/export_deals.py --out web/public/deals.json
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      - run: python scripts/build_pages.py --out web/public
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
       - name: Deploy to Vercel

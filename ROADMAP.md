@@ -34,6 +34,9 @@ Operational checklist for Product A (charter flight deals). Rules: `CLAUDE.md`. 
 - Operators added: TUI, Exim (2026-12-02), Anex (Home Assistant add-on at home).
 - Donation link and ad slot placeholders on the page (definition of done).
 - Deals page: sort by newest, "nowa" badge (PRs #98, #99).
+- 2026-12-04: route pages `/trasy/<slug>` (every flight on sale, price calendar, month table; SEO),
+  route index, RSS feed `/feed.xml`, sitemap + robots (`scripts/build_pages.py`, run in web.yml);
+  22 missing destinations seeded (migration 023). Set `SITE_URL` once a domain exists.
 - 2026-12-04: deal archive (last 30 days, what happened to the price next) and a live worked
   example + FAQ in "Jak liczymy".
 - 2026-12-04: deals page links straight to the flight (r.pl, Itaka, TUI; `flights.offer_url`, migration 022),

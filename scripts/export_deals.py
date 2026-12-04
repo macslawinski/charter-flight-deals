@@ -13,6 +13,7 @@ import json
 import logging
 import re
 import sys
+import unicodedata
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -38,6 +39,17 @@ ORIGINS = {
 }
 
 log = logging.getLogger("export")
+
+
+def slugify(text: str) -> str:
+    text = text.replace("ł", "l").replace("Ł", "L")
+    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
+
+def route_slug(origin_iata: str, dest_name: str, dest_iata: str) -> str:
+    """URL slug of a route page (build_pages.py), e.g. 'katowice-hurghada-hrg'; IATA keeps it unique."""
+    return f"{slugify(ORIGINS.get(origin_iata, origin_iata))}-{slugify(dest_name)}-{dest_iata.lower()}"
 
 _DEALS = """
 select d.as_of, d.flight_key, f.operator, f.origin_iata, f.dest_iata,
@@ -297,6 +309,7 @@ def build_payload(conn: psycopg.Connection[Any], generated_at: datetime) -> dict
         d["market"] = _market(market.get(d["flight_key"]))
         d["history"] = history.get(d["flight_key"], [])
         d["also"] = sorted(also.get(d["flight_key"], []), key=lambda o: (o["price"], o["operator"]))
+        d["route_slug"] = route_slug(d["origin_iata"], d["dest_name"], d["dest_iata"])
     deals = one_per_flight(deals)
     for a in archive:
         a["origin_name"] = ORIGINS.get(a["origin_iata"], a["origin_iata"])
