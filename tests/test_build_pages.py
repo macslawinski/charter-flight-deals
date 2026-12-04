@@ -82,3 +82,8 @@ def test_build_writes_pages_index_feed_sitemap(tmp_path):
     sitemap = ET.parse(tmp_path / "sitemap.xml").getroot()
     assert len(list(sitemap)) == 4  # home, index, 2 routes
     assert "Sitemap:" in (tmp_path / "robots.txt").read_text(encoding="utf-8")
+
+
+def test_plural():
+    assert [build_pages.plural(n, "trasa", "trasy", "tras") for n in (1, 2, 5, 12, 22, 264)] == [
+        "1 trasa", "2 trasy", "5 tras", "12 tras", "22 trasy", "264 trasy"]
