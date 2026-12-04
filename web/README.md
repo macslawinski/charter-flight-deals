@@ -13,5 +13,10 @@ python -m http.server 8765 -d web --bind 127.0.0.1
 # http://127.0.0.1:8765/public/?src=../dev/sample-deals.json   synthetic deals (localhost only)
 ```
 
+`scripts/build_pages.py` (also in CI, after the export) writes the generated route pages
+`public/trasy/`, `feed.xml`, `sitemap.xml` and `robots.txt` (gitignored). Route pages use absolute
+paths, so preview them with `python -m http.server 8766 -d web/public` and open
+`/trasy/<slug>.html`. `SITE_URL` (default the vercel.app domain) sets absolute URLs.
+
 `dev/` holds synthetic preview data and is excluded from deploys (`.vercelignore`).
 Donation link: set `CONFIG.donateUrl` in `public/app.js` (hidden while `null`).
