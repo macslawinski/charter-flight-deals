@@ -49,6 +49,9 @@ hist as (  -- distinct snapshot dates of the segment inside the window (010)
     cross join win
     where s.snapshot_date between win.w_start and win.w_end
 ),
+own as (  -- the flight's own window average (018): must be beaten by the threshold too
+    select flight_avg as own_avg from per_flight where flight_key = '{{flight_key}}'
+),
 cur as (
     select price_last as current_price
     from price_snapshots
@@ -67,5 +70,9 @@ select t.flight_key, t.stay_days, t.min_stay,
              as discount_pct,
        b.n_flights, b.n_obs, (b.n_flights >= p.min_baseline_flights) as enough_flights,
        hist.n_days, (hist.n_days >= p.min_history_days) as enough_history,
-       win.w_start, win.w_end
-from target t, cur, baseline b, hist, p, win;
+       win.w_start, win.w_end,
+       round(own.own_avg, 2) as own_avg,
+       round(100 * (1 - cur.current_price / nullif(own.own_avg, 0)), 2) as own_drop_pct,
+       (cur.current_price <= own.own_avg * (1 - p.discount_threshold)) as own_drop_ok  -- null = no own history = no deal
+from target t cross join cur cross join baseline b cross join hist cross join p cross join win
+left join own on true;

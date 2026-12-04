@@ -57,6 +57,12 @@ def test_fare_outside_requested_month_is_skipped():
     assert len(travelpayouts.parse(b)[TFS]) == 3
 
 
+def test_fare_with_bad_airline_is_skipped():
+    b = copy.deepcopy(SAMPLE)
+    b["responses"][0]["body"]["data"][0]["airline"] = "SVI"
+    assert len(travelpayouts.parse(b)[TFS]) == 3
+
+
 @pytest.mark.parametrize("mutate, msg", [
     (lambda b: b["responses"][0]["body"].update(currency="rub"), "currency"),
     (lambda b: b["responses"][0]["body"].update(success=False), "success"),
