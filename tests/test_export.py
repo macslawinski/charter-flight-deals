@@ -98,7 +98,7 @@ def test_same_flight_at_other_operator_is_listed_in_also(db):  # noqa: F811
 
     payload = export_deals.build_payload(db, datetime(2027, 1, 15, 12, tzinfo=UTC))
     [d] = [d for d in payload["deals"] if d["flight_key"] == keys[0]]
-    assert d["also"] == [{"operator": "test2", "price": 1199.0, "is_deal": False}]
+    assert d["also"] == [{"operator": "test2", "price": 1199.0, "offer_url": None, "is_deal": False}]
 
 
 def test_both_operators_flag_same_flight_one_card_cheapest_kept(db):  # noqa: F811
@@ -127,7 +127,7 @@ def test_both_operators_flag_same_flight_one_card_cheapest_kept(db):  # noqa: F8
     payload = export_deals.build_payload(db, datetime(2027, 1, 15, 12, tzinfo=UTC))
     cards = [d for d in payload["deals"] if d["flight_key"] in (keys[0], "test2|a")]
     assert [d["flight_key"] for d in cards] == ["test2|a"]
-    assert cards[0]["also"] == [{"operator": "test", "price": 1249.0, "is_deal": True}]
+    assert cards[0]["also"] == [{"operator": "test", "price": 1249.0, "offer_url": None, "is_deal": True}]
 
 
 def test_same_flight_normalizes_spelling():

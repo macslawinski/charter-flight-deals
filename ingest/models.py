@@ -20,6 +20,7 @@ class FlightOffer:
     observed_at: datetime
     flight_no: str | None = None
     seats_left: int | None = None
+    offer_url: str | None = None  # operator page for this flight; display only, not in the key
 
     @property
     def stay_days(self) -> int | None:

@@ -140,3 +140,11 @@ def test_crawl_stops_at_request_cap_and_drops_incomplete_destination(bundle):
     assert crawled["truncated"] is True
     assert crawled["outbound"] == {} and crawled["inbound"] == {}
     assert r_pl.parse(crawled, T0) == []
+
+
+def test_offer_url_preselects_outbound_and_return(bundle):
+    o = next(o for o in r_pl.parse(bundle, T0) if o.flight_key.startswith("r_pl|WAW|AYT|2026-11-14|2026-11-21"))
+    assert o.offer_url == ("https://r.pl/bilety-czarterowe/turcja/antalya"
+                           "?data=2026-11-14&idWylot=288617_433600&idPrzylot=288617_433624")
+    del bundle["destinations"]  # no slug -> no link, parse still works
+    assert all(o.offer_url is None for o in r_pl.parse(bundle, T0))

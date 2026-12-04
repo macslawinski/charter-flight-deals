@@ -75,7 +75,7 @@ def test_trim_offer_keeps_only_whitelisted_fields():
                                            "flightCarrierInfo": {"name": "Enter Air", "phone": "1"}},
                              "arrival": {"airportCode": "FNC", "flightCarrierInfo": "$52:ref"}}}
     t = itaka.trim_offer(o)
-    assert set(t) == {"pricePerPerson", "type", "departureFlight"}
+    assert set(t) == {"pricePerPerson", "type", "departureFlight", "url"}
     assert t["departureFlight"] == {
         "flightNumber": "ENT1", "numberOfStops": 0, "carrier": "Enter Air",
         "luggage": {"included": True},
@@ -218,3 +218,12 @@ def test_bad_pages_count_is_a_shape_error(count):
                          date(2026, 11, 4))
     with pytest.raises(ParseError, match="pagesCount"):
         itaka.parse(bundle, NOW)
+
+
+def test_offer_url_only_from_itaka_booking():
+    data = copy.deepcopy(SAMPLE)
+    first = data["pages"][0]["flightsList"][0]
+    first["url"] = "https://www.itaka.pl/booking?q=abc"
+    assert itaka.parse(data, NOW)[0].offer_url == "https://www.itaka.pl/booking?q=abc"
+    first["url"] = "javascript:alert(1)"
+    assert itaka.parse(data, NOW)[0].offer_url is None

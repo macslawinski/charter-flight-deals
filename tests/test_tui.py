@@ -161,3 +161,12 @@ def test_request_cap_marks_truncation():
 def test_not_a_tui_bundle():
     with pytest.raises(ParseError, match="not a tui bundle"):
         tui.parse({"bundle_version": 1, "operator": "itaka", "pages": []}, NOW)
+
+
+def test_offer_url_only_from_tui():
+    data = copy.deepcopy(SAMPLE)
+    first = data["pages"][0]["offers"][0]
+    first["checkoutUrl"] = "https://www.tui.pl/pz/rezerwacja/X1?promoted=false"
+    assert tui.parse(data, NOW)[0].offer_url == "https://www.tui.pl/pz/rezerwacja/X1?promoted=false"
+    first["checkoutUrl"] = "https://evil.test/x"
+    assert tui.parse(data, NOW)[0].offer_url is None
