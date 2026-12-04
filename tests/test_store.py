@@ -107,3 +107,13 @@ def test_prune_keeps_recent_raw_fetches(conn):
     ids = {r[0] for r in conn.execute("select id from raw_fetches where id in (%s, %s)",
                                       (old, new)).fetchall()}
     assert ids == {new}
+
+
+def test_offer_url_latest_run_wins_and_survives_missing(conn):
+    import dataclasses
+    o = offer("1099", T0)
+    store.upsert_offers(conn, [dataclasses.replace(o, offer_url="https://a.test/1")], D)
+    store.upsert_offers(conn, [dataclasses.replace(offer("1199", T1), offer_url="https://a.test/2")], D)
+    store.upsert_offers(conn, [offer("1299", T1)], D)  # no link this run: keep the last one
+    url = conn.execute("select offer_url from flights where flight_key = %s", (o.flight_key,)).fetchone()
+    assert url == ("https://a.test/2",)

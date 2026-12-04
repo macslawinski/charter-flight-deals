@@ -42,7 +42,7 @@ log = logging.getLogger("export")
 _DEALS = """
 select d.as_of, d.flight_key, f.operator, f.origin_iata, f.dest_iata,
        dest.name as dest_name, dest.country as dest_country,
-       f.outbound_date, f.return_date, f.stay_days, f.flight_no,
+       f.outbound_date, f.return_date, f.stay_days, f.flight_no, f.offer_url,
        d.current_price, d.baseline_avg, d.baseline_median, d.baseline_used, d.threshold_price,
        d.discount_pct, d.baseline_flights, d.baseline_obs, d.window_start, d.window_end,
        d.own_avg, d.own_drop_pct,
@@ -141,6 +141,8 @@ with dl as (
     where d.as_of = %(as_of)s and f.flight_no is not null
 )
 select dl.flight_key, o.operator, o.flight_no, min(s.price_last) as price,
+       (array_agg(o.offer_url order by s.price_last) filter (where o.offer_url is not null))[1]
+                                          as offer_url,
        bool_or(od.flight_key is not null) as is_deal
 from dl
 join flights o
@@ -251,7 +253,9 @@ def build_payload(conn: psycopg.Connection[Any], generated_at: datetime) -> dict
                 if o is None:
                     ops.append(_row(r))
                 else:  # same flight under two spellings at one operator
-                    o["price"], o["is_deal"] = min(o["price"], _row(r)["price"]), o["is_deal"] or r["is_deal"]
+                    if r["price"] < o["price"]:
+                        o["price"], o["offer_url"] = float(r["price"]), r["offer_url"] or o["offer_url"]
+                    o["is_deal"] = o["is_deal"] or r["is_deal"]
         zones = cur.execute(
             "select zone, min_sensible_stay_days from zones order by min_sensible_stay_days"
         ).fetchall()

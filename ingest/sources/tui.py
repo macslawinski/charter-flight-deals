@@ -76,7 +76,7 @@ def trim_offer(o: Any) -> Any:
     """Keep only what parse needs (offers carry checkout URLs, USPs, insurance texts)."""
     if not isinstance(o, dict):
         return o
-    out: dict[str, Any] = {k: o[k] for k in ("offerCode", "duration") if k in o}
+    out: dict[str, Any] = {k: o[k] for k in ("offerCode", "duration", "checkoutUrl") if k in o}
     for k in ("departureFlight", "returnFlight"):
         if k in o:
             out[k] = _trim_leg(o[k])
@@ -212,6 +212,11 @@ def parse(data: Any, observed_at: datetime) -> list[FlightOffer]:
     return offers
 
 
+def _checkout_url(o: dict[str, Any]) -> str | None:
+    url = o.get("checkoutUrl")
+    return url if isinstance(url, str) and url.startswith("https://www.tui.pl/") else None
+
+
 def _offer(o: Any, path: str, observed_at: datetime, passengers: int) -> FlightOffer | None:
     """One offer -> FlightOffer; None for an open-jaw itinerary (skipped, counted by caller)."""
     if not isinstance(o, dict):
@@ -235,7 +240,7 @@ def _offer(o: Any, path: str, observed_at: datetime, passengers: int) -> FlightO
     if ret_leg is None:  # one-way (none seen on 2026-12-02; kept for include_one_way)
         return FlightOffer(operator=OPERATOR, origin_iata=origin, dest_iata=dest,
                            outbound_date=out_date, return_date=None, price_pln=price,
-                           observed_at=observed_at, flight_no=out_no)
+                           observed_at=observed_at, flight_no=out_no, offer_url=_checkout_url(o))
     rp = f"{path}.returnFlight"
     ret_from = _iata(_req(ret_leg, "departure", rp), f"{rp}.departure")
     ret_to = _iata(_req(ret_leg, "arrival", rp), f"{rp}.arrival")
@@ -254,4 +259,5 @@ def _offer(o: Any, path: str, observed_at: datetime, passengers: int) -> FlightO
         price_pln=price,
         observed_at=observed_at,
         flight_no=f"{out_no}/{ret_no}" if out_no and ret_no else None,
+        offer_url=_checkout_url(o),
     )

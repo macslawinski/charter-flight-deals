@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Czarterowe okazje — tanie loty czarterowe z dowodem rabatu</title>
   <meta name="description" content="Loty czarterowe bez hotelu, które są naprawdę tańsze niż zwykle. Przy każdej okazji pokazujemy wyliczenie: cenę, średnią z 30 dni i próg.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pl_PL">
+  <meta property="og:title" content="Czarterowe okazje — tanie loty czarterowe z dowodem rabatu">
+  <meta property="og:description" content="Loty czarterowe bez hotelu, które są naprawdę tańsze niż zwykle, z wyliczeniem rabatu przy każdej okazji.">
   <link rel="preconnect" href="https://fonts.bunny.net">
   <link rel="stylesheet" href="https://fonts.bunny.net/css?family=atkinson-hyperlegible:400,700&display=swap">
   <link rel="stylesheet" href="styles.css">
@@ -41,6 +45,23 @@
       <label>Wylot z
         <select id="origin"><option value="">każdego lotniska</option></select>
       </label>
+      <label>Kraj
+        <select id="country"><option value="">wszystkie</option></select>
+      </label>
+      <label>Miesiąc wylotu
+        <select id="month"><option value="">każdy</option></select>
+      </label>
+      <label>Pobyt
+        <select id="stay">
+          <option value="">dowolny</option>
+          <option value="0-6">do 6 dni</option>
+          <option value="7-9">7–9 dni</option>
+          <option value="10-999">10 dni i dłużej</option>
+        </select>
+      </label>
+      <label>Cena do (zł)
+        <input id="max-price" type="number" inputmode="numeric" min="0" step="50" placeholder="bez limitu">
+      </label>
       <label>Kolejność
         <select id="sort">
           <option value="discount">największy rabat</option>
@@ -50,6 +71,7 @@
         </select>
       </label>
     </div>
+    <p class="empty" id="empty" hidden>Żadna okazja nie pasuje do tych filtrów. <button type="button" class="link-btn" id="reset">Pokaż wszystkie</button></p>
     <ol class="strips" id="list"></ol>
     <nav class="pager" id="pager" aria-label="Strony okazji" hidden></nav>
   </main>

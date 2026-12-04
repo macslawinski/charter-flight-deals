@@ -20,12 +20,14 @@ from collections.abc import Iterator
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
+from urllib.parse import urlencode
 
 from ingest.config import SourceConfig
 from ingest.http_client import Fetcher, RequestCapReached
 from ingest.models import FlightOffer, ParseError
 
 OPERATOR = "r_pl"
+SITE = "https://r.pl/bilety-czarterowe"
 BUNDLE_VERSION = 1
 
 PATH_DESTINATIONS = "wyszukiwanie/v4.1/wyszukaj"
@@ -151,6 +153,13 @@ def _date(value: Any, path: str) -> date:
         raise ParseError(f"bad date at {path}: {value!r}") from e
 
 
+def _offer_url(slug: str | None, out_date: date, out_id: Any, ret_id: Any) -> str | None:
+    """r.pl destination page with this outbound + return preselected (checked 2026-12-04)."""
+    if not slug or not isinstance(out_id, str) or not isinstance(ret_id, str):
+        return None
+    return f"{SITE}/{slug}?{urlencode({'data': out_date.isoformat(), 'idWylot': out_id, 'idPrzylot': ret_id})}"
+
+
 def parse(data: Any, observed_at: datetime) -> list[FlightOffer]:
     """Map one raw bundle to round-trip FlightOffers. Raise ParseError on unexpected shape."""
     if not isinstance(data, dict) or data.get("bundle_version") != BUNDLE_VERSION:
@@ -161,6 +170,11 @@ def parse(data: Any, observed_at: datetime) -> list[FlightOffer]:
         raise ParseError(f"bad $.passengers: {pax!r}")
     outbound = _req(data, "outbound", "$")
     inbound = _req(data, "inbound", "$")
+
+    # IATA -> "country/city" slug of r.pl's destination page (optional: no slug, no deep link)
+    slugs = {d.get("Klucz"): f"{d.get('PanstwoUrl')}/{d.get('NazwaUrl')}"
+             for d in (data.get("destinations") or {}).get("Destynacje") or []
+             if isinstance(d, dict) and d.get("PanstwoUrl") and d.get("NazwaUrl")}
 
     offers: list[FlightOffer] = []
     for dest, out_groups in outbound.items():
@@ -203,6 +217,7 @@ def parse(data: Any, observed_at: datetime) -> list[FlightOffer]:
                         price_pln=(Decimal(str(total)) / pax).quantize(Decimal("0.01")),
                         observed_at=observed_at,
                         flight_no=flight_no,
+                        offer_url=_offer_url(slugs.get(dest), out_date, bind, ret.get("Id")),
                     )
                 )
     return offers

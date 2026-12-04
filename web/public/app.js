@@ -38,6 +38,9 @@ function el(tag, attrs = {}, ...children) {
 }
 
 const money = (v) => `${zl.format(v)} zł`;
+// Link to this exact flight at the operator when the export has one (https only: it comes from their data).
+const offerUrl = (x) => (typeof x.offer_url === "string" && x.offer_url.startsWith("https://") ? x.offer_url : null);
+const cardId = (deal) => `lot-${deal.flight_key.replace(/[^A-Za-z0-9-]/g, "_")}`;
 const days = (n) => `${n} ${n === 1 ? "dzień" : "dni"}`;
 
 function dataSource() {
@@ -299,7 +302,8 @@ function also(deal) {
   if (!others.length) return null;
   const label = (o) => {
     const info = operatorInfo(o.operator);
-    const name = info.url ? el("a", { href: info.url, rel: "noopener", target: "_blank" }, info.name) : info.name;
+    const href = offerUrl(o) ?? info.url;
+    const name = href ? el("a", { href, rel: "noopener", target: "_blank" }, info.name) : info.name;
     return [name, ` ${money(o.price)}${o.is_deal ? " (też okazja)" : ""}`];
   };
   const best = others[0].price < deal.current_price ? others[0] : null;  // sorted by price in export
@@ -323,7 +327,9 @@ function strip(deal, params) {
     ? `${dayMonth.format(out)} – ${fullDate.format(back)}, ${days(deal.stay_days)}`
     : `${fullDate.format(out)}, w jedną stronę`;
   const op = operatorInfo(deal.operator);
-  return el("li", { class: "strip" },
+  const direct = offerUrl(deal);
+  const href = direct ?? op.url;
+  return el("li", { class: "strip", id: cardId(deal) },
     el("div", { class: "strip-route" },
       el("span", { "aria-hidden": "true" }, deal.origin_iata),
       el("span", { "aria-hidden": "true" }, deal.dest_iata),
@@ -342,21 +348,50 @@ function strip(deal, params) {
       el("span", { class: "now" }, money(deal.current_price)),
       el("span", { class: "per" }, "za osobę, tam i z powrotem"),
       el("span", { class: "off" }, `−${pct.format(deal.discount_pct)}%`),
-      op.url ? el("a", { class: "cta", href: op.url, rel: "noopener", target: "_blank" }, `Sprawdź na ${op.name}`) : null));
+      href ? el("a", { class: "cta", href, rel: "noopener", target: "_blank" },
+        direct ? `Ten lot na ${op.name}` : `Szukaj na ${op.name}`) : null,
+      shareButton(deal)));
+}
+
+// Copy (or natively share) a link that opens the page on this card.
+function shareButton(deal) {
+  const b = el("button", { type: "button", class: "link-btn share" }, "Udostępnij");
+  b.addEventListener("click", async () => {
+    const url = `${location.origin}${location.pathname}#${cardId(deal)}`;
+    const title = `${deal.origin_name} – ${deal.dest_name} za ${money(deal.current_price)}`;
+    try {
+      if (navigator.share) await navigator.share({ title, url });
+      else { await navigator.clipboard.writeText(url); b.textContent = "Skopiowano link"; }
+    } catch { /* user closed the share sheet */ }
+  });
+  return b;
+}
+
+const SORTS = {
+  discount: (a, b) => b.discount_pct - a.discount_pct || a.current_price - b.current_price,
+  price: (a, b) => a.current_price - b.current_price,
+  date: (a, b) => a.outbound_date.localeCompare(b.outbound_date),
+  newest: (a, b) => (b.deal_since ?? b.as_of).localeCompare(a.deal_since ?? a.as_of) || b.discount_pct - a.discount_pct,
+};
+
+const FILTERS = ["#origin", "#country", "#month", "#stay", "#max-price"];
+
+function matches(x) {
+  const origin = $("#origin").value, country = $("#country").value, month = $("#month").value;
+  const [lo, hi] = ($("#stay").value || "0-999").split("-").map(Number);
+  const max = Number($("#max-price").value) || Infinity;
+  return (!origin || x.origin_iata === origin) && (!country || x.dest_country === country)
+    && (!month || x.outbound_date.startsWith(month))
+    && (x.stay_days == null || (x.stay_days >= lo && x.stay_days <= hi))
+    && x.current_price <= max;
 }
 
 function renderDeals(data) {
   const list = $("#list");
-  const origin = $("#origin").value;
   const sort = $("#sort").value;
-  const rows = data.deals.filter((x) => !origin || x.origin_iata === origin);
-  const by = {
-    discount: (a, b) => b.discount_pct - a.discount_pct || a.current_price - b.current_price,
-    price: (a, b) => a.current_price - b.current_price,
-    date: (a, b) => a.outbound_date.localeCompare(b.outbound_date),
-    newest: (a, b) => (b.deal_since ?? b.as_of).localeCompare(a.deal_since ?? a.as_of) || b.discount_pct - a.discount_pct,
-  }[sort];
-  rows.sort(by);
+  const rows = data.deals.filter(matches);
+  $("#empty").hidden = rows.length > 0;
+  rows.sort(SORTS[sort]);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   page = Math.min(page, pages);
   list.start = (page - 1) * PAGE_SIZE + 1;
@@ -385,17 +420,41 @@ function renderPager(data, pages) {
   pager.replaceChildren(prev, el("span", { "aria-live": "polite" }, `Strona ${page} z ${pages}`), next);
 }
 
+function fillSelect(sel, pairs) {
+  for (const [value, label] of pairs) $(sel).append(el("option", { value }, label));
+}
+
 function setupToolbar(data) {
   if (!data.deals.length) return;
-  const origins = new Map(data.deals.map((x) => [x.origin_iata, x.origin_name]));
-  const select = $("#origin");
-  for (const [code, name] of [...origins].sort((a, b) => a[1].localeCompare(b[1], "pl"))) {
-    select.append(el("option", { value: code }, name));
-  }
+  const byName = (a, b) => a[1].localeCompare(b[1], "pl");
+  fillSelect("#origin", [...new Map(data.deals.map((x) => [x.origin_iata, x.origin_name]))].sort(byName));
+  fillSelect("#country", [...new Set(data.deals.map((x) => x.dest_country).filter(Boolean))]
+    .map((c) => [c, c]).sort(byName));
+  const monthName = new Intl.DateTimeFormat("pl-PL", { month: "long", year: "numeric" });
+  fillSelect("#month", [...new Set(data.deals.map((x) => x.outbound_date.slice(0, 7)))].sort()
+    .map((m) => [m, monthName.format(d(`${m}-01`))]));
   $("#toolbar").hidden = false;
   const rerender = () => { page = 1; renderDeals(data); };
-  select.addEventListener("change", rerender);
-  $("#sort").addEventListener("change", rerender);
+  for (const sel of [...FILTERS, "#sort"]) $(sel).addEventListener(sel === "#max-price" ? "input" : "change", rerender);
+  $("#reset").addEventListener("click", () => { for (const sel of FILTERS) $(sel).value = ""; rerender(); });
+}
+
+// A shared link (#lot-...) opens the page that holds that card, with filters cleared.
+function showLinked(data) {
+  const id = decodeURIComponent(location.hash.slice(1));
+  if (!id.startsWith("lot-")) return;
+  const sorted = [...data.deals].sort(SORTS[$("#sort").value]);
+  const i = sorted.findIndex((x) => cardId(x) === id);
+  if (i < 0) {
+    $("#list").before(el("p", { class: "empty" }, "Ta okazja już wygasła: lot zdrożał albo zniknął z oferty. Poniżej aktualne okazje."));
+    return;
+  }
+  for (const sel of FILTERS) $(sel).value = "";  // the browser may restore filters on reload
+  page = Math.floor(i / PAGE_SIZE) + 1;
+  renderDeals(data);
+  const card = document.getElementById(id);
+  card?.classList.add("linked");
+  card?.scrollIntoView({ block: "start" });
 }
 
 function renderZones(data) {
@@ -419,6 +478,7 @@ async function main() {
     renderZones(data);
     setupToolbar(data);
     renderDeals(data);
+    showLinked(data);
     $("#list").classList.add("reveal");
   } catch (err) {
     const box = $("#status");

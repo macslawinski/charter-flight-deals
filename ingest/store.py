@@ -53,19 +53,21 @@ _STAGE = """
 create temp table stage_offers (
     flight_key text, operator text, origin_iata text, dest_iata text,
     outbound_date date, return_date date, flight_no text,
-    price numeric(10, 2), seats_left integer, observed_at timestamptz
+    price numeric(10, 2), seats_left integer, observed_at timestamptz, offer_url text
 ) on commit drop
 """
 
 _UPSERT_FLIGHTS = """
 insert into flights (flight_key, operator, origin_iata, dest_iata, outbound_date, return_date,
-                     flight_no, first_seen_at, last_seen_at)
+                     flight_no, first_seen_at, last_seen_at, offer_url)
 select flight_key, operator, origin_iata, dest_iata, outbound_date, return_date,
-       flight_no, observed_at, observed_at
+       flight_no, observed_at, observed_at, offer_url
 from stage_offers
 on conflict (flight_key) do update
     set last_seen_at  = greatest(flights.last_seen_at, excluded.last_seen_at),
-        first_seen_at = least(flights.first_seen_at, excluded.first_seen_at)
+        first_seen_at = least(flights.first_seen_at, excluded.first_seen_at),
+        offer_url = case when excluded.last_seen_at >= flights.last_seen_at
+                         then coalesce(excluded.offer_url, flights.offer_url) else flights.offer_url end
 """
 
 _UPSERT_SNAPSHOTS = """
@@ -101,7 +103,7 @@ def upsert_offers(conn: psycopg.Connection[Any], offers: list[FlightOffer],
         for o in offers:
             copy.write_row((o.flight_key, o.operator, o.origin_iata, o.dest_iata,
                             o.outbound_date, o.return_date, o.flight_no,
-                            o.price_pln, o.seats_left, o.observed_at))
+                            o.price_pln, o.seats_left, o.observed_at, o.offer_url))
     conn.execute(_UPSERT_FLIGHTS)
     conn.execute(_UPSERT_SNAPSHOTS, {"snapshot_date": snapshot_date})
     conn.execute("drop table stage_offers")  # allow several upserts in one transaction

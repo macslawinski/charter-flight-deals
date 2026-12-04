@@ -38,7 +38,8 @@ _PRICE = re.compile(rf"^[{_SPACES}]*(\d{{1,3}}(?:[{_SPACES}]?\d{{3}})*(?:[.,]\d{
                     rf"[{_SPACES}]*zł[{_SPACES}]*$")
 _IATA = re.compile(r"^[A-Z]{3}$")
 # Raw-bundle whitelist (see trim_offer).
-_OFFER_KEYS = ("type", "currency", "pricePerPerson", "isApproximateSchedule")
+_OFFER_KEYS = ("type", "currency", "pricePerPerson", "isApproximateSchedule", "url")
+BOOKING_PREFIX = "https://www.itaka.pl/booking?"
 _LEG_KEYS = ("flightNumber", "numberOfStops")
 _POINT_KEYS = ("airportCode", "dateIso", "time")
 
@@ -275,4 +276,5 @@ def _offer(o: Any, path: str, observed_at: datetime) -> FlightOffer | None:
         price_pln=price,
         observed_at=observed_at,
         flight_no=f"{out_no}/{ret_no}" if out_no and ret_no else None,
+        offer_url=url if isinstance(url := o.get("url"), str) and url.startswith(BOOKING_PREFIX) else None,
     )
