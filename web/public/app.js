@@ -495,7 +495,8 @@ function renderArchive(data) {
   $("#archive-summary").textContent =
     `Z ostatnich ${data.archive.days} dni: ${plural(rows.length, "okazja", "okazje", "okazji")}, które już się skończyły, ` +
     `średnio ${pct.format(avg)}% poniżej średniej. Już odleciało: ${flown}. Zniknęło z oferty (wyprzedane lub wycofane): ` +
-    `${gone}. Nadal w sprzedaży: ${onSale.length}` + (onSale.length ? `, z czego drożej niż w okazji: ${pricier}.` : ".");
+    `${gone}. Nadal w sprzedaży: ${onSale.length}` + (onSale.length ? `, z czego drożej niż w okazji: ${pricier}.` : ".") +
+    " Archiwum liczymy według obecnej reguły, także dla okazji ogłoszonych przed jej zmianą.";
   const tr = (a) => el("tr", {},
     el("td", {}, `${a.origin_name} – ${a.dest_name}`, el("small", {}, operatorInfo(a.operator).name)),
     el("td", {}, a.return_date ? `${dayMonth.format(d(a.outbound_date))} – ${dayMonth.format(d(a.return_date))}`
