@@ -73,6 +73,12 @@ def op_name(code: str) -> str:
     return OPERATORS.get(code) or code
 
 
+def plural(n: int, one: str, few: str, many: str) -> str:
+    """plural(2, "trasa", "trasy", "tras") -> "2 trasy"."""
+    word = one if n == 1 else few if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14 else many
+    return f"{n} {word}"
+
+
 def zl(v: float) -> str:
     return f"{round(v):,}".replace(",", " ") + " zł"
 
@@ -144,7 +150,7 @@ def render_route(slug: str, rows: list[dict[str, Any]], as_of: date) -> str:
 
     title = f"Loty czarterowe {origin} – {dest}: od {zl(cheapest['price'])} | Czarterowe okazje"
     desc = (f"Wszystkie loty czarterowe bez hotelu {origin} – {dest}"
-            f"{f' ({country})' if country else ''}: {len(rows)} terminów od {zl(cheapest['price'])} "
+            f"{f' ({country})' if country else ''}: {plural(len(rows), "termin", "terminy", "terminów")} od {zl(cheapest['price'])} "
             f"w {', '.join(ops)}. Kalendarz cen, ceny z {day(as_of)}.")
 
     def flight_row(r: dict[str, Any]) -> str:
@@ -173,7 +179,7 @@ def render_route(slug: str, rows: list[dict[str, Any]], as_of: date) -> str:
     body = f"""  <main class="route">
     <p class="kicker">Loty czarterowe bez hotelu{f' · {escape(country)}' if country else ''}</p>
     <h1>{escape(origin)} – {escape(dest)}</h1>
-    <p class="lede">Na dziś ({day(as_of)}) mamy {len(rows)} terminów w obie strony w {escape(', '.join(ops))}.
+    <p class="lede">Na dziś ({day(as_of)}) mamy {plural(len(rows), "termin", "terminy", "terminów")} w obie strony w {escape(', '.join(ops))}.
       Najtaniej: <b>{zl(cheapest['price'])}</b> za osobę, wylot {day(cheapest['outbound_date'])},
       {stay(cheapest['stay_days'])} ({escape(op_name(cheapest['operator']))}).
       Najtańszy miesiąc wylotu: {MONTHS[best_month[1] - 1]} {best_month[0]}.</p>
@@ -230,12 +236,12 @@ def render_index(routes: dict[str, list[dict[str, Any]]], as_of: date) -> str:
     body = f"""  <main class="route">
     <p class="kicker">Loty czarterowe bez hotelu</p>
     <h1>Wszystkie trasy</h1>
-    <p class="lede">{len(routes)} tras z cenami z {day(as_of)}. Każda strona pokazuje wszystkie terminy w sprzedaży i kalendarz cen.</p>
+    <p class="lede">{plural(len(routes), "trasa", "trasy", "tras")} z cenami z {day(as_of)}. Każda strona pokazuje wszystkie terminy w sprzedaży i kalendarz cen.</p>
 {sections}
   </main>
 """
     return page("Loty czarterowe: wszystkie trasy i ceny | Czarterowe okazje",
-                f"Loty czarterowe bez hotelu z polskich lotnisk: {len(routes)} tras, ceny z {day(as_of)}.",
+                f"Loty czarterowe bez hotelu z polskich lotnisk: {plural(len(routes), 'trasa', 'trasy', 'tras')}, ceny z {day(as_of)}.",
                 f"{SITE_URL}/trasy/", body)
 
 
