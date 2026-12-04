@@ -38,7 +38,8 @@ Operational checklist for Product A (charter flight deals). Rules: `CLAUDE.md`. 
   routes on every route page, genitive city names in titles.
 - 2026-12-04: route pages `/trasy/<slug>` (every flight on sale, price calendar, month table; SEO),
   route index, RSS feed `/feed.xml`, sitemap + robots (`scripts/build_pages.py`, run in web.yml);
-  22 missing destinations seeded (migration 023). Set `SITE_URL` once a domain exists.
+  22 missing destinations seeded (migration 023). Set `SITE_URL` once a domain exists
+  (and the og:image URL in `web/public/index.html`).
 - 2026-12-04: deal archive (last 30 days, what happened to the price next) and a live worked
   example + FAQ in "Jak liczymy".
 - 2026-12-04: deals page links straight to the flight (r.pl, Itaka, TUI; `flights.offer_url`, migration 022),

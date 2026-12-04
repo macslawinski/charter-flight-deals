@@ -43,6 +43,7 @@ def test_route_page_has_prices_calendar_data_and_safe_links():
             row(date(2027, 2, 3), "1499", op="tui", url="javascript:alert(1)")]
     html = build_pages.render_route("katowice-hurghada-hrg", rows, AS_OF)
     assert "<h1>Katowice – Hurghada</h1>" in html
+    assert f'<meta property="og:image" content="{build_pages.SITE_URL}/og.png">' in html
     assert "999 zł" in html and "Najtańszy miesiąc wylotu: styczeń 2027" in html
     assert "Okazje na tej trasie" in html
     assert 'href="https://r.pl/x?a=1&amp;b=2"' in html

@@ -151,6 +151,11 @@ def page(title: str, description: str, canonical: str, body: str, scripts: str =
   <meta property="og:locale" content="pl_PL">
   <meta property="og:title" content="{escape(title)}">
   <meta property="og:description" content="{escape(description)}">
+  <meta property="og:image" content="{SITE_URL}/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Czarterowe okazje: loty czarterowe naprawdę tańsze niż zwykle. Cena dziś ≤ 0,85 × średnia z 30 dni.">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="alternate" type="application/rss+xml" title="Czarterowe okazje" href="/feed.xml">
   <link rel="preconnect" href="https://fonts.bunny.net">
   <link rel="stylesheet" href="https://fonts.bunny.net/css?family=atkinson-hyperlegible:400,700&display=swap">

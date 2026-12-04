@@ -1,0 +1,48 @@
+<!doctype html>
+<!-- Source of web/public/og.png (1200x630 link preview). Render: open in a 1200x630 viewport and
+     screenshot, e.g. Playwright `page.screenshot({path: "web/public/og.png"})`. Colours = styles.css. -->
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.bunny.net/css?family=atkinson-hyperlegible:400,700&display=swap">
+<style>
+  :root { --bg:#eff6ff; --card:#fff; --border:#bfdbfe; --primary:#1e3a8a; --ink:#172554; --ink-soft:#475569;
+          --threshold:#1d4ed8; --below:#15803d; --accent:#c2410c; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
+  body { background: var(--bg); color: var(--ink); font-family: "Atkinson Hyperlegible", system-ui, sans-serif;
+         padding: 64px 80px; display: grid; grid-template-rows: auto 1fr auto; }
+  .brand { display: flex; align-items: center; gap: 18px; font-weight: 700; font-size: 40px; color: var(--primary); }
+  .mark { width: 56px; height: 56px; border-radius: 8px;
+          background: linear-gradient(#fff, #fff) 0 55% / 100% 4px no-repeat,
+                      radial-gradient(circle at 70% 78%, var(--below) 0 8px, transparent 9px), var(--primary); }
+  h1 { margin: 44px 0 0; font-size: 68px; line-height: 1.06; letter-spacing: -0.025em; color: var(--primary); max-width: 18ch; }
+  .rule { align-self: end; display: flex; align-items: center; gap: 40px; }
+  .eq { display: inline-flex; gap: 18px; align-items: baseline; padding: 18px 28px; background: var(--card);
+        border: 2px solid var(--border); border-left: 8px solid var(--threshold); border-radius: 8px;
+        font-weight: 700; font-size: 36px; }
+  .op { color: var(--threshold); }
+  .ruler { position: relative; flex: 1; height: 70px; }
+  .axis { position: absolute; left: 0; right: 0; top: 34px; height: 4px; background: var(--border); }
+  .zone { position: absolute; left: 0; width: 58%; top: 28px; height: 16px; background: #15803d29; border-radius: 3px; }
+  .tick { position: absolute; top: 16px; width: 4px; height: 40px; }
+  .avg { left: 82%; background: var(--primary); }
+  .thr { left: 58%; background: var(--threshold); }
+  .dot { position: absolute; left: 36%; top: 22px; width: 28px; height: 28px; border-radius: 50%; background: var(--below);
+         box-shadow: 0 0 0 5px #fff; }
+  .tag { margin-top: 26px; font-size: 26px; color: var(--ink-soft); }
+  .tag b { color: var(--accent); }
+</style>
+</head>
+<body>
+  <div class="brand"><span class="mark"></span>Czarterowe okazje</div>
+  <div>
+    <h1>Loty czarterowe naprawdę tańsze niż zwykle</h1>
+    <p class="tag">Bez hotelu · z wyliczeniem rabatu przy każdej okazji · <b>za darmo</b></p>
+  </div>
+  <div class="rule">
+    <span class="eq"><span>cena dziś</span><span class="op">≤</span><span>0,85 × średnia z 30 dni</span></span>
+    <div class="ruler"><div class="axis"></div><div class="zone"></div><div class="tick thr"></div><div class="tick avg"></div><div class="dot"></div></div>
+  </div>
+</body>
+</html>

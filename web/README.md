@@ -18,5 +18,9 @@ python -m http.server 8765 -d web --bind 127.0.0.1
 paths, so preview them with `python -m http.server 8766 -d web/public` and open
 `/trasy/<slug>.html`. `SITE_URL` (default the vercel.app domain) sets absolute URLs.
 
+`public/og.png` is the 1200x630 link-preview image; its source is `og/og.html` (not deployed):
+open it in a 1200x630 viewport and screenshot. `index.html` has its absolute URL hardcoded, so
+change it together with `SITE_URL` when the site gets a domain.
+
 `dev/` holds synthetic preview data and is excluded from deploys (`.vercelignore`).
 Donation link: set `CONFIG.donateUrl` in `public/app.js` (hidden while `null`).
