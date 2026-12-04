@@ -20,7 +20,10 @@
 
   <div class="topbar">
     <p class="brand"><span class="brand-mark" aria-hidden="true"></span>Czarterowe okazje</p>
-    <a href="#jak-liczymy">Jak liczymy</a>
+    <nav class="topnav" aria-label="Sekcje">
+      <a href="#archiwum">Archiwum</a>
+      <a href="#jak-liczymy">Jak liczymy</a>
+    </nav>
   </div>
 
   <header class="intro">
@@ -80,6 +83,19 @@
     <p>Miejsce na reklamę</p>
   </aside>
 
+  <section class="method archive" id="archiwum" hidden>
+    <h2>Archiwum okazji</h2>
+    <p class="archive-summary" id="archive-summary"></p>
+    <div class="table-wrap">
+      <table class="archive-table">
+        <caption class="sr-only">Okazje, które już się skończyły, od najnowszych</caption>
+        <thead><tr><th scope="col">Lot</th><th scope="col">Termin</th><th scope="col">Cena w okazji</th><th scope="col">Okazja trwała</th><th scope="col">Co było dalej</th></tr></thead>
+        <tbody id="archive-list"></tbody>
+      </table>
+    </div>
+    <button type="button" class="page-btn" id="archive-more" hidden>Pokaż więcej</button>
+  </section>
+
   <section class="method" id="jak-liczymy">
     <h2>Jak liczymy</h2>
     <dl>
@@ -95,6 +111,25 @@
       <dd id="zones-text">Pomijamy wyjazdy zbyt krótkie jak na odległość, np. 3 dni na Teneryfie.</dd></div>
       <div><dt>Dla porównania: linie regularne</dt>
       <dd>Przy okazji pokazujemy najtańszy lot linii regularnej bez przesiadek na tej samej trasie, w tym samym miesiącu, przy podobnej długości pobytu. Ceny pochodzą z danych Aviasales (znalezione przez użytkowników w ostatnich dniach) i nie obejmują bagażu rejestrowanego. To tylko kontekst: nie wpływa na to, czy lot uznajemy za okazję.</dd></div>
+    </dl>
+
+    <div class="example" id="example" hidden>
+      <h3>Przykład z dziś, krok po kroku</h3>
+      <ol id="example-steps"></ol>
+    </div>
+
+    <h3>Częste pytania</h3>
+    <dl class="faq">
+      <div><dt>Dlaczego u organizatora cena jest inna?</dt>
+      <dd>Ceny sprawdzamy kilka razy dziennie, a biura zmieniają je częściej. Podajemy cenę za jedną osobę dorosłą, w obie strony, z bagażem takim, jaki jest w ofercie biura. Przy dzieciach lub kilku osobach cena za osobę może być inna. Zawsze sprawdź cenę przed zakupem.</dd></div>
+      <div><dt>Skąd macie ceny?</dt>
+      <dd>Z publicznych wyszukiwarek biletów czarterowych na stronach biur: r.pl, itaka.pl, tui.pl, exim.pl i anextour.com.pl. Nie sprzedajemy biletów i nie pośredniczymy w rezerwacji.</dd></div>
+      <div><dt>Czy biura płacą za pokazanie okazji?</dt>
+      <dd>Nie. Okazję wyznacza tylko reguła opisana wyżej, ta sama dla każdego biura. Nie bierzemy prowizji od sprzedaży.</dd></div>
+      <div><dt>Dlaczego okazja zniknęła po kilku godzinach?</dt>
+      <dd>Tanie miejsca szybko się kończą albo biuro podnosi cenę. Co stało się z dawnymi okazjami, widać w archiwum.</dd></div>
+      <div><dt>Dlaczego nie ma okazji z mojego lotniska?</dt>
+      <dd>Okazję ogłaszamy dopiero, gdy mamy z czym porównać: co najmniej kilka podobnych lotów z historią cen z kilku dni. Na mniejszych lotniskach takich lotów bywa za mało.</dd></div>
     </dl>
   </section>
 
