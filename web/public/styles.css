@@ -332,6 +332,9 @@ h1 {
 
 /* ---------- route pages (scripts/build_pages.py) ---------- */
 a.brand { text-decoration: none; }
+.crumbs { font-size: var(--step--1); color: var(--ink-soft); margin-bottom: 1rem; }
+.route h2 a { color: inherit; }
+.route .table-wrap { margin-top: 1rem; }
 .route-link { margin: 0.75rem 0 0; font-size: var(--step--1); }
 .route h2 { font: 700 var(--step-2)/1.2 var(--font); color: var(--primary); margin: 2.5rem 0 0.75rem; }
 .route .meta { color: var(--ink-soft); font-size: var(--step--1); }
