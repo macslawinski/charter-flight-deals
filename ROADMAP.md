@@ -1,40 +1,41 @@
-# ROADMAP: step by step (as of 2026-11-09)
+# ROADMAP: step by step (as of 2026-12-04)
 
 Operational checklist for Product A (charter flight deals). Rules: `CLAUDE.md`. Owner: **U** = user,
-**C** = Claude. Tick items off here when done. Product B ("Pieluchy i paszporty") moved to its own repo
-`macslawinski/pieluchy-i-paszporty` on 2026-11-09 (`docs/repo-split-plan.md`).
+**C** = Claude. Tick items off here when done. Product B ("Pieluchy i paszporty") lives in its own repo
+`macslawinski/pieluchy-i-paszporty` since 2026-11-09 (`docs/repo-split-plan.md`).
 
-## Step 1. This week: close open work (2026-11-05 … 11-08)
-- [x] U: review and merge PR #7 (B redesign, Poznań playgrounds).
-- [x] U: pick a look for B: **A, illustrated** (2026-11-05); `/proby/` removed.
-- [x] U: merge PR #8 (`min_history_days` = 7). Migration 010 is already applied in Supabase.
-- [ ] C: every morning `check-deals`: cron ran (the 00:17 UTC run may start hours late; the Itaka crawl
-      runs only on that one, so a dropped run = an Itaka day missing), no parse failures, flights/day stable.
+## Ongoing
+- [ ] C: regular `check-deals`: cron ran, no parse failures, flights/day stable per operator.
+      Itaka has no snapshots for 2026-11-13…11-26 and 2026-12-02; watch for new gaps.
+- [ ] U: look at the private site and judge whether the deals make sense to a human.
 
-## Step 2. First real deals in A (from ~2026-11-11)
-- Snapshots started 2026-11-04, so segments reach 7 days of history on **2026-11-11**.
-- [ ] C: on 11-11 run `check-deals` with full verification of 3 deals; also check how many deals are real
-      price drops vs. "cheaper than the segment average" (stay length, holiday dates).
-- [ ] U: look at the private A site and judge whether the deals make sense to a human.
-- [ ] Decide (U): if most deals are still "short stay vs. long stay" effects, consider splitting segments by
-      stay length band (business-rule change, needs your go).
-
-## Step 3. A reaches its definition of done (~2026-11-18 … 11-25)
-- [x] 2+ weeks of cron without manual fixes (from 2026-11-04 → earliest **2026-11-18**); one failure,
-      fixed in PR #81 (2026-12-02: 38/40 recent runs green).
-- [ ] C: after 2–3 weeks of data (~**2026-11-25**) tune `discount_threshold` / `window_days` /
-      `baseline_stat` with `data:statistical-analysis`; you decide on changes.
+## Next
+- [ ] C (~**2026-12-27**, once the Itaka gap leaves the 30-day window): re-tune `discount_threshold` /
+      `window_days` / `baseline_stat` per operator; you decide on changes. First pass on 2026-12-04 kept
+      15% / 30 days (r.pl: 90 deals at 15%, 70 at 20%; 74% of deals depart within 14 days).
+- [ ] C: first deals for TUI, Exim and Anex (data since 2026-12-02, so ~7 days of history from 2026-12-09):
+      `check-deals` with full verification of a few.
 - [ ] C: A1 from PLAN.md (B repo): a handful of logged manual requests to see whether r.pl / Itaka return
       infant/child prices (decides the family price, A2).
-- [ ] C: donation link + ad slot placeholder on A (definition of done), still private.
+- [ ] U: pick a donation service (e.g. buycoffee.to) → C: set `donateUrl` in `web/public/app.js`
+      (the link stays hidden while it is null).
 
-## Step 4. Before going public (target ~end of November 2026)
-- [x] C+U (2026-11-09): split Product B into its own repo and Supabase project (`docs/repo-split-plan.md`);
-      B tables dropped from A's DB in migration 017 (backup kept outside the repo).
-- [ ] U: permission e-mails to Rainbow (r.pl) and Itaka (and decide whether to ask about hotel facts).
-- [ ] U: repo public → C: Itaka back to 2×/day in `ingest.yml` (Actions minutes).
+## Before going public
+- [ ] U: permission e-mails to Rainbow (r.pl), Itaka, TUI, Exim and Anex (and decide whether to ask about
+      hotel facts).
 - [ ] U: domain(s) and analytics; hosting decision (Vercel Hobby vs. Pro/Cloudflare) before any ads.
 - [ ] U: switch Vercel protection off for A when ready (now `ssoProtection: all`).
+
+## Done
+- 2026-11-05…11-09: `min_history_days` = 7 (migration 010); Product B split into its own repo and Supabase
+  project (B tables dropped in migration 017).
+- 2+ weeks of cron without manual fixes (from 2026-11-04; one failure, fixed in PR #81).
+- "Cheaper than the segment average" deals fixed by requiring the flight's own price to drop too
+  (migration 018, 2026-12-02); no split of segments by stay length needed.
+- Repo public, Itaka back to 2×/day; ingest triggered by Supabase pg_cron (migration 020).
+- Operators added: TUI, Exim (2026-12-02), Anex (Home Assistant add-on at home).
+- Donation link and ad slot placeholders on the page (definition of done).
+- Deals page: sort by newest, "nowa" badge (PRs #98, #99).
 
 ## Later (on hold, needs your go)
 - Family deal alerts (changes A's "no notifications" scope).
