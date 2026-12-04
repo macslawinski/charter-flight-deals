@@ -189,6 +189,34 @@ def one_per_flight(deals: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [d for d in deals if id(d) in keep]
 
 
+# Deals of the last `days` days that are not deals today, one row per flight at its cheapest deal
+# day, with what happened next: the flight's latest price and the day it was last seen on sale.
+_ARCHIVE = """
+with past as (
+    select distinct on (d.flight_key) d.flight_key, d.as_of, d.current_price, d.discount_pct,
+           d.baseline_used,
+           min(d.as_of) over w as first_day, max(d.as_of) over w as last_day
+    from deals d
+    where d.as_of >= %(as_of)s - %(days)s and d.as_of < %(as_of)s
+      and not exists (select 1 from deals t where t.flight_key = d.flight_key and t.as_of = %(as_of)s)
+    window w as (partition by d.flight_key)
+    order by d.flight_key, d.current_price, d.as_of
+)
+select past.*, f.operator, f.origin_iata, f.dest_iata, dest.name as dest_name,
+       dest.country as dest_country, f.outbound_date, f.return_date, f.stay_days, f.flight_no,
+       l.snapshot_date as last_seen, l.price_last as last_price
+from past
+join flights f using (flight_key)
+left join destinations dest on dest.iata = f.dest_iata
+left join lateral (
+    select s.snapshot_date, s.price_last from price_snapshots s
+    where s.flight_key = past.flight_key order by s.snapshot_date desc limit 1
+) l on true
+order by past.last_day desc, past.discount_pct desc
+"""
+ARCHIVE_DAYS = 30
+
+
 # Regular-airline reference per deal (display-only; 005_market_fares.sql).
 _MARKET = "select * from market_reference(%(as_of)s)"
 AVIASALES = "https://www.aviasales.com"
@@ -238,7 +266,10 @@ def build_payload(conn: psycopg.Connection[Any], generated_at: datetime) -> dict
         history: dict[str, list[dict[str, Any]]] = {}
         also: dict[str, list[dict[str, Any]]] = {}
         segments: dict[str, Any] = {"segments": 0, "ready": 0}
+        archive: list[dict[str, Any]] = []
         if as_of is not None:
+            archive = [_row(r) for r in cur.execute(
+                _ARCHIVE, {"as_of": as_of, "days": ARCHIVE_DAYS}).fetchall()]
             deals = [_row(r) for r in cur.execute(_DEALS, {"as_of": as_of}).fetchall()]
             segments = cur.execute(_SEGMENTS, {"as_of": as_of}).fetchone() or segments
             market = {r["flight_key"]: r for r in cur.execute(_MARKET, {"as_of": as_of}).fetchall()}
@@ -267,6 +298,10 @@ def build_payload(conn: psycopg.Connection[Any], generated_at: datetime) -> dict
         d["history"] = history.get(d["flight_key"], [])
         d["also"] = sorted(also.get(d["flight_key"], []), key=lambda o: (o["price"], o["operator"]))
     deals = one_per_flight(deals)
+    for a in archive:
+        a["origin_name"] = ORIGINS.get(a["origin_iata"], a["origin_iata"])
+        a["dest_name"] = a["dest_name"] or a["dest_iata"]
+    archive = one_per_flight(archive)
     return {
         "schema_version": SCHEMA_VERSION,
         "generated_at": _jsonable(generated_at),
@@ -280,6 +315,7 @@ def build_payload(conn: psycopg.Connection[Any], generated_at: datetime) -> dict
         "params": _row(params),
         "zones": [_row(z) for z in zones],
         "deals": deals,
+        "archive": {"days": ARCHIVE_DAYS, "deals": archive},
     }
 
 

@@ -113,10 +113,11 @@ function renderStatus(data) {
   }
 }
 
-function dealsHeadline(n) {
-  const word = n === 1 ? "okazja" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "okazje" : "okazji";
-  return `${n} ${word} na dziś`;
-}
+// Polish plural: plural(2, "lot", "loty", "lotów") -> "2 loty".
+const plural = (n, one, few, many) =>
+  `${num.format(n)} ${n === 1 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many}`;
+
+const dealsHeadline = (n) => `${plural(n, "okazja", "okazje", "okazji")} na dziś`;
 
 function progressRow(label, value, max, text) {
   const share = Math.max(0, Math.min(1, value / max));
@@ -464,6 +465,80 @@ function renderZones(data) {
     `Pomijamy wyjazdy zbyt krótkie jak na odległość (${parts.join("; ")}). Takie loty nie liczą się też do średniej.`;
 }
 
+// ---------- archive: deals that ended, and what happened to the price next ----------
+
+const ARCHIVE_STEP = 20;
+
+function outcome(a, asOf) {
+  if (a.outbound_date === asOf) return "Wylot dziś";
+  if (a.outbound_date < asOf) return `Odleciał ${dayMonth.format(d(a.outbound_date))}`;
+  if (a.last_seen !== asOf || a.last_price == null) {
+    return `Zniknął z oferty po ${a.last_seen ? dayMonth.format(d(a.last_seen)) : "?"} (wyprzedany lub wycofany)`;
+  }
+  const diff = a.last_price - a.current_price;
+  const text = `Dziś ${money(a.last_price)}`;
+  if (Math.abs(diff) < 1) return `${text}, tyle samo`;
+  return diff > 0 ? el("span", { class: "up" }, `${text}, drożej o ${money(diff)}`) : `${text}, taniej o ${money(-diff)}`;
+}
+
+function renderArchive(data) {
+  const rows = data.archive?.deals ?? [];
+  if (!rows.length) return;
+  const asOf = data.as_of;
+  const flown = rows.filter((a) => a.outbound_date <= asOf).length;
+  const onSale = rows.filter((a) => a.outbound_date > asOf && a.last_seen === asOf && a.last_price != null);
+  const gone = rows.length - flown - onSale.length;
+  const pricier = onSale.filter((a) => a.last_price - a.current_price >= 1).length;
+  const avg = rows.reduce((s, a) => s + a.discount_pct, 0) / rows.length;
+  $("#archive-summary").textContent =
+    `Z ostatnich ${data.archive.days} dni: ${plural(rows.length, "okazja", "okazje", "okazji")}, które już się skończyły, ` +
+    `średnio ${pct.format(avg)}% poniżej średniej. Już odleciało: ${flown}. Zniknęło z oferty (wyprzedane lub wycofane): ` +
+    `${gone}. Nadal w sprzedaży: ${onSale.length}` + (onSale.length ? `, z czego drożej niż w okazji: ${pricier}.` : ".");
+  const tr = (a) => el("tr", {},
+    el("td", {}, `${a.origin_name} – ${a.dest_name}`, el("small", {}, operatorInfo(a.operator).name)),
+    el("td", {}, a.return_date ? `${dayMonth.format(d(a.outbound_date))} – ${dayMonth.format(d(a.return_date))}`
+      : dayMonth.format(d(a.outbound_date)), el("small", {}, a.stay_days != null ? days(a.stay_days) : "")),
+    el("td", {}, money(a.current_price), el("small", {}, `−${pct.format(a.discount_pct)}%, średnia ${money(a.baseline_used)}`)),
+    el("td", {}, a.first_day === a.last_day ? dayMonth.format(d(a.first_day))
+      : `${dayMonth.format(d(a.first_day))} – ${dayMonth.format(d(a.last_day))}`),
+    el("td", {}, outcome(a, asOf)));
+  let shown = 0;
+  const more = $("#archive-more");
+  const step = () => {
+    $("#archive-list").append(...rows.slice(shown, shown + ARCHIVE_STEP).map(tr));
+    shown += ARCHIVE_STEP;
+    more.hidden = shown >= rows.length;
+  };
+  more.addEventListener("click", step);
+  step();
+  $("#archiwum").hidden = false;
+}
+
+// ---------- worked example: today's top deal, step by step ----------
+
+function renderExample(data) {
+  const x = [...data.deals].sort(SORTS.discount)[0];
+  if (!x) return;
+  const p = data.params;
+  const factor = num.format(1 - p.discount_threshold);
+  const thr = pct.format(p.discount_threshold * 100);
+  const month = new Intl.DateTimeFormat("pl-PL", { month: "long", year: "numeric" }).format(d(x.outbound_date));
+  const stat = p.baseline_stat === "median" ? "medianę" : "średnią";
+  const ok = () => el("span", { class: "ok", "aria-label": "spełnione" }, "✓");
+  const steps = [
+    `Lot ${x.origin_name} – ${x.dest_name} w ${operatorInfo(x.operator).name}, ${fullDate.format(d(x.outbound_date))}` +
+      `${x.stay_days != null ? `, ${days(x.stay_days)}` : ""}. Porównujemy go z lotami tego samego biura na tej trasie z wylotem w miesiącu: ${month}.`,
+    `Z dni ${fullDate.format(d(x.window_start))} – ${fullDate.format(d(x.window_end))} mamy ${plural(x.baseline_obs, "odczyt", "odczyty", "odczytów")} cen ` +
+      `takich lotów (${plural(x.baseline_flights, "lot", "loty", "lotów")}). Najpierw liczymy średnią każdego lotu, potem ${stat} z tych średnich: ${money(x.baseline_used)}.`,
+    `Próg okazji: ${factor} × ${money(x.baseline_used)} = ${money(x.threshold_price)}.`,
+    [`Cena dziś: ${money(x.current_price)}, czyli nie więcej niż próg `, ok(), ` (${pct.format(x.discount_pct)}% poniżej).`],
+    x.own_avg == null ? null : [`Ten sam lot kosztował w tym czasie średnio ${money(x.own_avg)}; dziś jest tańszy o ` +
+      `${pct.format(x.own_drop_pct)}%, czyli też co najmniej ${thr}% `, ok(), "."],
+  ];
+  $("#example-steps").replaceChildren(...steps.filter(Boolean).map((s) => el("li", {}, s)));
+  $("#example").hidden = false;
+}
+
 function setupDonate() {
   if (!CONFIG.donateUrl) return;
   $("#donate-link").href = CONFIG.donateUrl;
@@ -476,6 +551,8 @@ async function main() {
     const data = await load();
     renderStatus(data);
     renderZones(data);
+    renderExample(data);
+    renderArchive(data);
     setupToolbar(data);
     renderDeals(data);
     showLinked(data);

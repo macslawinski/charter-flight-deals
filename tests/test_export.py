@@ -149,3 +149,27 @@ def test_one_per_flight_keeps_cheapest_and_never_merges_numberless():
         {**base, "flight_key": "d", "flight_no": None, "current_price": 1000.0},
     ]
     assert [d["flight_key"] for d in export_deals.one_per_flight(deals)] == ["b", "c", "d"]
+
+
+def test_archive_lists_yesterdays_deal_with_what_happened_next(db):  # noqa: F811
+    from datetime import timedelta
+    keys = [flight(db, i) for i in range(6)]
+    for k in keys:
+        history(db, k, 1600)
+        price(db, k, D, 1600)
+    db.execute("update price_snapshots set price_last = 1249 where flight_key = %s and "
+               "snapshot_date = %s", (keys[0], D))
+    db.execute("select refresh_deals(%s)", (D,))
+    nxt = D + timedelta(days=1)
+    for k in keys:  # next day the deal is gone: back at the usual price
+        price(db, k, nxt, 1600)
+    db.execute("select refresh_deals(%s)", (nxt,))
+
+    payload = export_deals.build_payload(db, datetime(2027, 1, 16, 12, tzinfo=UTC))
+    assert payload["as_of"] == nxt.isoformat()
+    assert not [d for d in payload["deals"] if d["flight_key"] == keys[0]]
+    [a] = [a for a in payload["archive"]["deals"] if a["flight_key"] == keys[0]]
+    assert (a["current_price"], a["discount_pct"]) == (1249.0, 21.94)
+    assert a["first_day"] == a["last_day"] == D.isoformat()
+    assert (a["last_price"], a["last_seen"]) == (1600.0, nxt.isoformat())
+    assert a["origin_name"] == "XXO" and a["dest_name"] == "Test long"
