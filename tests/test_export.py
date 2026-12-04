@@ -173,3 +173,28 @@ def test_archive_lists_yesterdays_deal_with_what_happened_next(db):  # noqa: F81
     assert a["first_day"] == a["last_day"] == D.isoformat()
     assert (a["last_price"], a["last_seen"]) == (1600.0, nxt.isoformat())
     assert a["origin_name"] == "XXO" and a["dest_name"] == "Test long"
+
+
+def test_archive_applies_todays_own_drop_rule_to_pre_018_rows(db):  # noqa: F811
+    from datetime import timedelta
+    keys = [flight(db, i) for i in range(6)]
+    for k in keys:
+        history(db, k, 1600)
+        price(db, k, D, 1600)
+    db.execute("update price_snapshots set price_last = 1249 where flight_key = %s and "
+               "snapshot_date = %s", (keys[0], D))
+    db.execute("select refresh_deals(%s)", (D,))
+    # Pre-018 rows: no own_avg. keys[0] really dropped (kept); keys[1] never moved (dropped).
+    db.execute("update deals set own_avg = null, own_drop_pct = null where as_of = %s", (D,))
+    db.execute("create temp table fake as select * from deals where flight_key = %s and as_of = %s",
+               (keys[0], D))
+    db.execute("update fake set flight_key = %s, current_price = 1600", (keys[1],))
+    db.execute("insert into deals select * from fake")
+    nxt = D + timedelta(days=1)
+    for k in keys:
+        price(db, k, nxt, 1600)
+    db.execute("select refresh_deals(%s)", (nxt,))
+
+    archived = {a["flight_key"] for a in export_deals.build_payload(
+        db, datetime(2027, 1, 16, 12, tzinfo=UTC))["archive"]["deals"]}
+    assert keys[0] in archived and keys[1] not in archived

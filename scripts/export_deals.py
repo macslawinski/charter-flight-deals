@@ -203,13 +203,23 @@ def one_per_flight(deals: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 # Deals of the last `days` days that are not deals today, one row per flight at its cheapest deal
 # day, with what happened next: the flight's latest price and the day it was last seen on sale.
+# Rows written before migration 018 have no own_avg: the flight's own drop is recomputed here the
+# same way (avg price_last over the row's window) so the archive follows today's rule.
 _ARCHIVE = """
-with past as (
+with rule as (
+    select d.*,
+           coalesce(d.own_avg, (select avg(s.price_last) from price_snapshots s
+                                where s.flight_key = d.flight_key
+                                  and s.snapshot_date between d.window_start and d.window_end)) as own
+    from deals d
+    where d.as_of >= %(as_of)s - %(days)s and d.as_of < %(as_of)s
+),
+past as (
     select distinct on (d.flight_key) d.flight_key, d.as_of, d.current_price, d.discount_pct,
            d.baseline_used,
            min(d.as_of) over w as first_day, max(d.as_of) over w as last_day
-    from deals d
-    where d.as_of >= %(as_of)s - %(days)s and d.as_of < %(as_of)s
+    from rule d
+    where d.current_price <= d.own * (1 - (select discount_threshold from pipeline_params))
       and not exists (select 1 from deals t where t.flight_key = d.flight_key and t.as_of = %(as_of)s)
     window w as (partition by d.flight_key)
     order by d.flight_key, d.current_price, d.as_of
