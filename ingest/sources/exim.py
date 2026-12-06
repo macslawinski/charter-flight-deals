@@ -45,6 +45,10 @@ _OUT = re.compile(_LEG.format(kind="Departure"), re.DOTALL)
 _RET = re.compile(_LEG.format(kind="Arrival"), re.DOTALL)
 _PRICE = re.compile(r'<div class="Price">\s*([\d\s ]+)<sup>\s*PLN', re.DOTALL)
 _FLIGHT_ID = re.compile(r'flightid="([^"]+)"')
+_SAFE_ID = re.compile(r"^\d+_\d+$")
+# The "Rezerwuj" button's target (checked 2026-12-06: opens this flight's booking form, no token).
+BOOKING_URL = ("https://aff.exim.pl/index.php?fun=16&affaction=flightticket&cmd=fticketbooking1"
+               "&vars[adultnum]=1&vars[infants]=0&flightid=")
 _IATA = re.compile(r"^[A-Z]{3}$")
 # Exim sells flights from Poland only. Stored rows lose the float:right marker that tells arrival
 # from departure, so a swapped column order would silently reverse routes: fail instead.
@@ -198,6 +202,7 @@ def _offer(row: Any, path: str, observed_at: datetime) -> FlightOffer | None:
     inbound = _date(ret_date, f"{path}.Arrival.date")
     if inbound < outbound:
         raise ParseError(f"{path}: return {inbound} before outbound {outbound}")
+    fid = _FLIGHT_ID.search(row)
     return FlightOffer(
         operator=OPERATOR,
         origin_iata=origin,
@@ -208,4 +213,5 @@ def _offer(row: Any, path: str, observed_at: datetime) -> FlightOffer | None:
         observed_at=observed_at,
         flight_no=f"{_flight_no(out_no, f'{path}.Departure.flight')}/"
                   f"{_flight_no(ret_no, f'{path}.Arrival.flight')}",
+        offer_url=BOOKING_URL + fid.group(1) if fid and _SAFE_ID.match(fid.group(1)) else None,
     )

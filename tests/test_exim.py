@@ -58,6 +58,7 @@ def test_maps_sample_offers():
     assert o.price_pln == Decimal("1099.00")
     assert o.flight_key == "exim|WAW|HRG|2026-12-03|2026-12-10|SM3022/SM3021"
     assert offers[1].flight_no == "0S7101/0S7100"
+    assert o.offer_url == exim.BOOKING_URL + "1286864_1286892"
 
 
 def test_extract_rows_trims_to_legs_and_price():

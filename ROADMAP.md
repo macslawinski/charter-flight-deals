@@ -43,6 +43,6 @@ Operational checklist for Product A (charter flight deals). Rules: `CLAUDE.md`. 
   (and the og:image URL in `web/public/index.html`).
 - 2026-12-04: deal archive (last 30 days, what happened to the price next) and a live worked
   example + FAQ in "Jak liczymy".
-- 2026-12-04: deals page links straight to the flight (r.pl, Itaka, TUI; `flights.offer_url`, migration 022),
+- 2026-12-04: deals page links straight to the flight (r.pl, Itaka, TUI; Exim and Anex since 2026-12-06; `flights.offer_url`, migration 022),
   filters (country, month, stay, max price), shareable card links. Seats left: no operator data.
 - 2026-12-04: family deal alerts and "flying with kids" toggle dropped, not pursued (PR #102).
