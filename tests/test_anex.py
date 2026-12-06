@@ -33,6 +33,9 @@ def test_maps_sample_offers():
     assert (o.outbound_date, o.return_date, o.stay_days) == (date(2027, 4, 10), date(2027, 4, 17), 7)
     assert o.price_pln == Decimal("1320.00")
     assert o.flight_key == "anex|WAW|AYT|2027-04-10|2027-04-17|4M872/4M871"
+    assert o.offer_url is not None and "airTo=1179.5&airFrom=1885.6" in o.offer_url
+    assert "CHECKIN_BEG=20270410&CHECKIN_END=20270417" in o.offer_url and "ADULT=1" in o.offer_url
+    assert anex.offer_url({"source": "1885.6", "target": "x&y"}, date(2027, 4, 10), date(2027, 4, 17)) is None
 
 
 def mutated(old: str, new: str) -> dict[str, Any]:

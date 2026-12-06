@@ -55,6 +55,7 @@ _LEG = re.compile(
 _PRICE = re.compile(r'data-cat-price="([^"]*)"[^>]*data-cat-currency="([^"]*)"')
 _IATA = re.compile(r"^[A-Z]{3}$")
 _FLIGHT_NO = re.compile(r"^[A-Z0-9]{2,3}\s?\d{1,4}[A-Z]?$")
+_CITY_ID = re.compile(r"^\d+\.\d+$")  # SAMO city id, e.g. "1885.6"
 PLN = "4"
 
 log = logging.getLogger(__name__)
@@ -216,7 +217,7 @@ def parse(data: Any, observed_at: datetime) -> list[FlightOffer]:
             raise ParseError(f"$.requests[{ri}].flights: expected a list")
         for fi, block in enumerate(flights):
             total += 1
-            offer = _offer(block, f"$.requests[{ri}].flights[{fi}]", observed_at)
+            offer = _offer(block, f"$.requests[{ri}].flights[{fi}]", observed_at, req)
             if offer is None:
                 skipped += 1
             else:
@@ -228,7 +229,18 @@ def parse(data: Any, observed_at: datetime) -> list[FlightOffer]:
     return offers
 
 
-def _offer(block: Any, path: str, observed_at: datetime) -> FlightOffer | None:
+def offer_url(req: dict[str, Any], outbound: date, inbound: date) -> str | None:
+    """The public search page for exactly this route and these dates (checked 2026-12-06: it lists
+    just this itinerary at our price). Uses the SAMO city ids of the request that found it."""
+    src, tgt = req.get("source"), req.get("target")
+    if not (isinstance(src, str) and _CITY_ID.match(src) and isinstance(tgt, str) and _CITY_ID.match(tgt)):
+        return None
+    return (f"https://anextour.com.pl/search/avia?airTo={tgt}&airFrom={src}&AIR_TICKETS_SORT=1"
+            f"&isCharter=1&CHECKIN_BEG={outbound:%Y%m%d}&CHECKIN_END={inbound:%Y%m%d}"
+            f"&classId=0&CURRENCY=4&ADULT=1&CHILD=0&direction=0")
+
+
+def _offer(block: Any, path: str, observed_at: datetime, req: dict[str, Any]) -> FlightOffer | None:
     if not isinstance(block, str):
         raise ParseError(f"{path}: expected an HTML string")
     if block.count('class="no-stops"') != 2:
@@ -260,4 +272,5 @@ def _offer(block: Any, path: str, observed_at: datetime) -> FlightOffer | None:
         observed_at=observed_at,
         flight_no=f"{_flight_no(out_no, f'{path}.out.flight')}/"
                   f"{_flight_no(ret_no, f'{path}.back.flight')}",
+        offer_url=offer_url(req, outbound, inbound),
     )
