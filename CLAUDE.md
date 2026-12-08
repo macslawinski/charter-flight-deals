@@ -107,7 +107,7 @@ flights, so a shared baseline would count one flight twice.)
 - Drop flights with `stay_days < min_stay`. Drop one-way flights unless `include_one_way`.
 - Filtered-out flights do not count toward the baseline either.
 - Seed zones roughly by flight time from Poland: short (≤3 h) 3 days, medium (3–5.5 h) 5 days,
-  long (5.5–8 h) 7 days, exotic (>8 h) 9 days. Values live in the table, not in code.
+  long (5.5–8 h) 7 days, exotic (>8 h) 7 days (was 9 until migration 024: weekly rotations). Values live in the table, not in code.
 
 **Baseline (rolling average)** for a flight on date D:
 - Use snapshots of flights in the same segment from `[D - window_days, D - 1]` — today's prices never
