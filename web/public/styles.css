@@ -57,7 +57,7 @@ a:focus-visible, select:focus-visible, main:focus-visible {
 /* ---------- top bar ---------- */
 .topbar {
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;
-  padding: 1.1rem 0; margin-bottom: 3rem;
+  padding: 1.1rem 0; margin-bottom: 1.75rem;
   border-bottom: 1px solid var(--border);
 }
 .topbar a {
@@ -80,15 +80,15 @@ a:focus-visible, select:focus-visible, main:focus-visible {
 
 /* ---------- intro ---------- */
 .kicker {
-  margin: 0 0 1rem;
+  margin: 0 0 0.6rem;
   font-size: var(--step--1); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
   color: var(--threshold);
 }
 
 h1 {
   margin: 0;
-  max-width: 20ch;
-  font: 700 var(--step-4)/1.08 var(--font);
+  max-width: 28ch;
+  font: 700 var(--step-3)/1.12 var(--font);
   letter-spacing: -0.025em;
   color: var(--primary);
   text-wrap: balance;
@@ -96,10 +96,10 @@ h1 {
 
 .rule {
   display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0.4em 0.7em;
-  margin: 2rem 0 1.25rem; padding: 0.9rem 1.25rem;
+  margin: 1.25rem 0 1rem; padding: 0.7rem 1.1rem;
   background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--threshold);
   border-radius: var(--radius);
-  font: 700 var(--step-2)/1.2 var(--font); font-variant-numeric: tabular-nums;
+  font: 700 var(--step-1)/1.2 var(--font); font-variant-numeric: tabular-nums;
 }
 .rule-term { color: var(--ink); }
 .rule-op { color: var(--threshold); }
@@ -108,8 +108,8 @@ h1 {
 
 /* ---------- status ---------- */
 .status {
-  margin: 3rem 0 1.5rem;
-  padding: 1.25rem 1.5rem;
+  margin: 1.75rem 0 1.25rem;
+  padding: 1.1rem 1.5rem;
   background: var(--card);
   border: 1px solid var(--border); border-top: 4px solid var(--primary);
   border-radius: var(--radius);
@@ -132,7 +132,7 @@ h1 {
   margin: 0 0 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border);
 }
 /* one row on desktop; wider columns for the long values (month names, sort order) */
-@media (min-width: 900px) { .toolbar { grid-template-columns: 1.1fr 1.2fr 1.3fr 0.9fr 0.95fr 1.45fr; } }
+@media (min-width: 900px) { .toolbar { grid-template-columns: 1fr 1.15fr 1.3fr 1.05fr 0.95fr 1.45fr; } }
 .toolbar select, .toolbar input { width: 100%; min-width: 0; }
 .toolbar label { display: grid; gap: 0.3rem; font-size: var(--step--1); font-weight: 700; color: var(--ink-soft); }
 .toolbar select {
@@ -184,7 +184,8 @@ h1 {
 .strip-route small:first-of-type { margin-top: 0.5rem; }
 
 .strip-body h3 { margin: 0; font: 700 var(--step-1)/1.25 var(--font); color: var(--ink); }
-.strip-body .when { margin: 0.2rem 0 0.5rem; color: var(--ink-soft); }
+.strip-body .when { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.6rem; margin: 0.2rem 0 0.5rem; color: var(--ink-soft); }
+.strip-body .when .badge { margin-left: 0; }
 .strip-body .also { margin: 0.4rem 0 0; }
 
 /* folded details: ruler, full proof, history chart, regular airlines, route link */
@@ -212,9 +213,9 @@ h1 {
 .strip-price .per { font-size: var(--step--1); color: var(--ink-soft); }
 .strip-price .meta { display: flex; gap: 0.5rem; align-items: center; justify-content: end; flex-wrap: wrap; }
 .strip-price .off {
-  padding: 0.15rem 0.5rem; border-radius: var(--radius);
+  padding: 0.15rem 0.55rem; border-radius: var(--radius);
   background: color-mix(in srgb, var(--below) 12%, var(--card)); color: var(--below);
-  font-weight: 700; font-variant-numeric: tabular-nums;
+  font-weight: 700; font-size: var(--step-1); font-variant-numeric: tabular-nums;
 }
 
 .cta {
@@ -391,9 +392,11 @@ button.cal-day:focus-visible { outline: 3px solid var(--accent); outline-offset:
 
 /* ---------- small screens ---------- */
 @media (max-width: 640px) {
-  .topbar { margin-bottom: 2rem; }
-  h1 { font-size: var(--step-3); }
-  .rule { font-size: var(--step-1); }
+  .topbar { margin-bottom: 1.25rem; }
+  .topnav { gap: 0.75rem; font-size: var(--step--1); white-space: nowrap; }
+  .brand { font-size: var(--step-0); }
+  h1 { font-size: var(--step-2); }
+  .rule { font-size: var(--step-0); }
   .strip { grid-template-columns: 1fr auto; }
   .strip-route {
     grid-column: 1 / -1; border-right: 0; border-bottom: 1px solid var(--border);

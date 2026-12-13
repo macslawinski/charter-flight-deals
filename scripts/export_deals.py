@@ -191,11 +191,15 @@ def _flight_id(d: dict[str, Any]) -> str:
 
 def one_per_flight(deals: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """When several operators flag the same flight keep the cheapest card (its also-list names
-    the others); ties keep the first in export order. Order is otherwise preserved."""
+    the others). A price tie goes to the card with a direct flight link, then to the lowest
+    flight_key, so the choice doesn't depend on export order. Order is otherwise preserved."""
+    def rank(d: dict[str, Any]) -> tuple[Any, ...]:
+        return (d["current_price"], not d.get("offer_url"), d["flight_key"])
+
     best: dict[str, dict[str, Any]] = {}
     for d in deals:
         k = _flight_id(d)
-        if k not in best or d["current_price"] < best[k]["current_price"]:
+        if k not in best or rank(d) < rank(best[k]):
             best[k] = d
     keep = {id(d) for d in best.values()}
     return [d for d in deals if id(d) in keep]
