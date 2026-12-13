@@ -151,6 +151,16 @@ def test_one_per_flight_keeps_cheapest_and_never_merges_numberless():
     assert [d["flight_key"] for d in export_deals.one_per_flight(deals)] == ["b", "c", "d"]
 
 
+def test_one_per_flight_tie_prefers_direct_link_then_flight_key():
+    base = {"origin_iata": "WAW", "dest_iata": "LPA", "outbound_date": "2026-12-15",
+            "return_date": "2026-12-22", "flight_no": "ENT7557/ENT7558", "current_price": 1099.0}
+    tied = [{**base, "flight_key": "tui|x"}, {**base, "flight_key": "r_pl|x"}]
+    assert [d["flight_key"] for d in export_deals.one_per_flight(tied)] == ["r_pl|x"]
+    assert [d["flight_key"] for d in export_deals.one_per_flight(tied[::-1])] == ["r_pl|x"]
+    linked = [{**tied[1]}, {**tied[0], "offer_url": "https://www.tui.pl/x"}]
+    assert [d["flight_key"] for d in export_deals.one_per_flight(linked)] == ["tui|x"]
+
+
 def test_archive_lists_yesterdays_deal_with_what_happened_next(db):  # noqa: F811
     from datetime import timedelta
     keys = [flight(db, i) for i in range(6)]
