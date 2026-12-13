@@ -404,7 +404,8 @@ def render_feed(payload: dict[str, Any]) -> str:
         desc = (f"Wylot {d['outbound_date']}, powrót {d['return_date']}, {stay(d['stay_days'])}, "
                 f"{op_name(d['operator'])}. {zl(d['current_price'])} ≤ "
                 f"{1 - payload['params']['discount_threshold']:.2f} × {zl(d['baseline_used'])} "
-                f"(średnia z {d['baseline_flights']} lotów).")
+                f"({'mediana' if payload['params'].get('baseline_stat') == 'median' else 'średnia'} "
+                f"z {d['baseline_flights']} lotów).")
         items.append(f"""  <item>
     <title>{escape(title)}</title>
     <link>{SITE_URL}/#{escape(anchor)}</link>

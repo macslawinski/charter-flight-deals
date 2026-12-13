@@ -42,6 +42,12 @@ const money = (v) => `${zl.format(v)} zł`;
 const offerUrl = (x) => (typeof x.offer_url === "string" && x.offer_url.startsWith("https://") ? x.offer_url : null);
 const cardId = (deal) => `lot-${deal.flight_key.replace(/[^A-Za-z0-9-]/g, "_")}`;
 const days = (n) => `${n} ${n === 1 ? "dzień" : "dni"}`;
+// Name of the baseline statistic (pipeline_params.baseline_stat); set once deals.json is loaded.
+const STAT_WORDS = {
+  avg: { nom: "średnia", Nom: "Średnia", gen: "średniej", acc: "średnią", ins: "średnią" },
+  median: { nom: "mediana", Nom: "Mediana", gen: "mediany", acc: "medianę", ins: "medianą" },
+};
+let stat = STAT_WORDS.avg;
 
 function dataSource() {
   // ?src=../dev/sample-deals.json for local previews only; production always reads deals.json.
@@ -82,7 +88,7 @@ function renderStatus(data) {
   if (data.deals.length) {
     box.append(
       el("h2", {}, dealsHeadline(data.deals.length)),
-      el("p", {}, `Ceny z ${fullDate.format(d(data.as_of))}, porównane ze średnią z ${data.params.window_days} poprzednich dni.`),
+      el("p", {}, `Ceny z ${fullDate.format(d(data.as_of))}, porównane z ${stat.ins} z ${data.params.window_days} poprzednich dni.`),
       meta,
     );
   } else if ((s.segments_with_baseline ?? 0) === 0) {
@@ -101,7 +107,7 @@ function renderStatus(data) {
   } else {
     box.append(
       el("h2", {}, "Dziś bez okazji"),
-      el("p", {}, `Żaden lot nie kosztuje dziś co najmniej ${pct.format(data.params.discount_threshold * 100)}% mniej niż średnia. ` +
+      el("p", {}, `Żaden lot nie kosztuje dziś co najmniej ${pct.format(data.params.discount_threshold * 100)}% mniej niż ${stat.nom}. ` +
         `Porównujemy ${num.format(s.segments_with_baseline)} tras; ceny sprawdzamy kilka razy dziennie.`),
       meta,
     );
@@ -133,13 +139,13 @@ function ruler(deal) {
   const lo = Math.min(deal.current_price, deal.threshold_price) * 0.9;
   const hi = deal.baseline_used * 1.12;  // room for the centered average label near the right edge
   const x = (v) => `${((v - lo) / (hi - lo)) * 100}%`;
-  const label = `Średnia ${money(deal.baseline_used)}, próg ${money(deal.threshold_price)}, cena dziś ${money(deal.current_price)}`;
+  const label = `${stat.Nom} ${money(deal.baseline_used)}, próg ${money(deal.threshold_price)}, cena dziś ${money(deal.current_price)}`;
   return el("div", { class: "ruler", role: "img", "aria-label": label },
     el("div", { class: "axis" }),
     el("div", { class: "zone", style: { left: "0", width: x(deal.threshold_price) } }),
     el("div", { class: "mark avg", style: { left: x(deal.baseline_used) } }),
     el("div", { class: "mark thr", style: { left: x(deal.threshold_price) } }),
-    el("span", { class: "lbl avg", style: { left: x(deal.baseline_used) } }, `średnia ${money(deal.baseline_used)}`),
+    el("span", { class: "lbl avg", style: { left: x(deal.baseline_used) } }, `${stat.nom} ${money(deal.baseline_used)}`),
     el("span", { class: "lbl thr", style: { left: x(deal.threshold_price) } }, `próg ${money(deal.threshold_price)}`),
     el("div", { class: "dot", style: { left: x(deal.current_price), "--from": x(deal.baseline_used) } }));
 }
@@ -153,7 +159,7 @@ function proof(deal, params) {
       el("span", { class: "ok" }, money(deal.current_price)),
       ` ≤ ${factor} × ${money(deal.baseline_used)} = ${money(deal.threshold_price)}`),
     el("span", { class: "src" },
-      `${pct.format(deal.discount_pct)}% poniżej ${params.baseline_stat === "median" ? "mediany" : "średniej"} ` +
+      `${pct.format(deal.discount_pct)}% poniżej ${stat.gen} ` +
       `(${other}). Policzone z ${deal.baseline_flights} lotów i ${num.format(deal.baseline_obs)} odczytów cen ` +
       `z dni ${fullDate.format(d(deal.window_start))} – ${fullDate.format(d(deal.window_end))}.`),
     deal.own_avg == null ? null : el("span", { class: "src own" },  // null only in pre-018 exports
@@ -238,7 +244,7 @@ function drawHistory(plot, W) {
     svg("line", { class: "axis", x1: m.l, x2: right, y1: H - m.b, y2: H - m.b }),
     svg("text", { class: "tick", x: m.l, y: H - 6 }, dayMonth.format(d(h[0].date))),
     svg("text", { class: "tick", x: right, y: H - 6, "text-anchor": "end" }, "dziś"),
-    ...refLine(deal.baseline_used, "avg", `średnia ${money(deal.baseline_used)}`),
+    ...refLine(deal.baseline_used, "avg", `${stat.nom} ${money(deal.baseline_used)}`),
     ...refLine(deal.threshold_price, "thr", `próg ${money(deal.threshold_price)}`),
     svg("path", { class: "seg", d: path(h, "segment_avg") }),
     ...runs.filter((r) => r.length > 1).map((r) => svg("path", { class: "flight", d: path(r, "price") })),
@@ -464,7 +470,7 @@ function renderZones(data) {
   const names = { short: "do 3 h lotu", medium: "3–5,5 h", long: "5,5–8 h", exotic: "ponad 8 h" };
   const parts = data.zones.map((z) => `${names[z.zone] ?? z.zone}: min. ${days(z.min_sensible_stay_days)}`);
   if (parts.length) $("#zones-text").textContent =
-    `Pomijamy wyjazdy zbyt krótkie jak na odległość (${parts.join("; ")}). Takie loty nie liczą się też do średniej.`;
+    `Pomijamy wyjazdy zbyt krótkie jak na odległość (${parts.join("; ")}). Takie loty nie liczą się też do porównania.`;
 }
 
 // ---------- archive: deals that ended, and what happened to the price next ----------
@@ -494,14 +500,14 @@ function renderArchive(data) {
   const avg = rows.reduce((s, a) => s + a.discount_pct, 0) / rows.length;
   $("#archive-summary").textContent =
     `Z ostatnich ${data.archive.days} dni: ${plural(rows.length, "okazja", "okazje", "okazji")}, które już się skończyły, ` +
-    `średnio ${pct.format(avg)}% poniżej średniej. Już odleciało: ${flown}. Zniknęło z oferty (wyprzedane lub wycofane): ` +
+    `średnio ${pct.format(avg)}% poniżej zwykłej ceny. Już odleciało: ${flown}. Zniknęło z oferty (wyprzedane lub wycofane): ` +
     `${gone}. Nadal w sprzedaży: ${onSale.length}` + (onSale.length ? `, z czego drożej niż w okazji: ${pricier}.` : ".") +
     " Archiwum liczymy według obecnej reguły, także dla okazji ogłoszonych przed jej zmianą.";
   const tr = (a) => el("tr", {},
     el("td", {}, `${a.origin_name} – ${a.dest_name}`, el("small", {}, operatorInfo(a.operator).name)),
     el("td", {}, a.return_date ? `${dayMonth.format(d(a.outbound_date))} – ${dayMonth.format(d(a.return_date))}`
       : dayMonth.format(d(a.outbound_date)), el("small", {}, a.stay_days != null ? days(a.stay_days) : "")),
-    el("td", {}, money(a.current_price), el("small", {}, `−${pct.format(a.discount_pct)}%, średnia ${money(a.baseline_used)}`)),
+    el("td", {}, money(a.current_price), el("small", {}, `−${pct.format(a.discount_pct)}%, zwykle ${money(a.baseline_used)}`)),
     el("td", {}, a.first_day === a.last_day ? dayMonth.format(d(a.first_day))
       : `${dayMonth.format(d(a.first_day))} – ${dayMonth.format(d(a.last_day))}`),
     el("td", {}, outcome(a, asOf)));
@@ -526,13 +532,12 @@ function renderExample(data) {
   const factor = num.format(1 - p.discount_threshold);
   const thr = pct.format(p.discount_threshold * 100);
   const month = new Intl.DateTimeFormat("pl-PL", { month: "long", year: "numeric" }).format(d(x.outbound_date));
-  const stat = p.baseline_stat === "median" ? "medianę" : "średnią";
   const ok = () => el("span", { class: "ok", "aria-label": "spełnione" }, "✓");
   const steps = [
     `Lot ${x.origin_name} – ${x.dest_name} w ${operatorInfo(x.operator).name}, ${fullDate.format(d(x.outbound_date))}` +
       `${x.stay_days != null ? `, ${days(x.stay_days)}` : ""}. Porównujemy go z lotami tego samego biura na tej trasie z wylotem w miesiącu: ${month}.`,
     `Z dni ${fullDate.format(d(x.window_start))} – ${fullDate.format(d(x.window_end))} mamy ${plural(x.baseline_obs, "odczyt", "odczyty", "odczytów")} cen ` +
-      `takich lotów (${plural(x.baseline_flights, "lot", "loty", "lotów")}). Najpierw liczymy średnią każdego lotu, potem ${stat} z tych średnich: ${money(x.baseline_used)}.`,
+      `takich lotów (${plural(x.baseline_flights, "lot", "loty", "lotów")}). Najpierw liczymy średnią każdego lotu, potem ${stat.acc} z tych średnich: ${money(x.baseline_used)}.`,
     `Próg okazji: ${factor} × ${money(x.baseline_used)} = ${money(x.threshold_price)}.`,
     [`Cena dziś: ${money(x.current_price)}, czyli nie więcej niż próg `, ok(), ` (${pct.format(x.discount_pct)}% poniżej).`],
     x.own_avg == null ? null : [`Ten sam lot kosztował w tym czasie średnio ${money(x.own_avg)}; dziś jest tańszy o ` +
@@ -552,6 +557,7 @@ async function main() {
   setupDonate();
   try {
     const data = await load();
+    stat = STAT_WORDS[data.params.baseline_stat] ?? STAT_WORDS.avg;
     renderStatus(data);
     renderZones(data);
     renderExample(data);
