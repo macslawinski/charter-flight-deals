@@ -150,14 +150,17 @@ function ruler(deal) {
     el("div", { class: "dot", style: { left: x(deal.current_price), "--from": x(deal.baseline_used) } }));
 }
 
-function proof(deal, params) {
+function equation(deal, params) {
   const factor = num.format(1 - params.discount_threshold);
+  return el("p", { class: "proof eq" },
+    el("span", { class: "ok" }, money(deal.current_price)),
+    ` ≤ ${factor} × ${money(deal.baseline_used)} (${stat.nom}) = ${money(deal.threshold_price)}`);
+}
+
+function proof(deal, params) {
   const other = params.baseline_stat === "median"
     ? `średnia ${money(deal.baseline_avg)}` : `mediana ${money(deal.baseline_median)}`;
   return el("p", { class: "proof" },
-    el("span", { class: "eq" },
-      el("span", { class: "ok" }, money(deal.current_price)),
-      ` ≤ ${factor} × ${money(deal.baseline_used)} = ${money(deal.threshold_price)}`),
     el("span", { class: "src" },
       `${pct.format(deal.discount_pct)}% poniżej ${stat.gen} ` +
       `(${other}). Policzone z ${deal.baseline_flights} lotów i ${num.format(deal.baseline_obs)} odczytów cen ` +
@@ -214,7 +217,7 @@ function historyChart(deal) {
 function drawHistory(plot, W) {
   const deal = plot._deal;
   const h = deal.history;
-  const H = 150, m = { t: 10, r: 92, b: 22, l: 4 };
+  const H = 150, m = { t: 10, r: 116, b: 22, l: 4 };
   const day0 = d(h[0].date).getTime(), dayN = d(h.at(-1).date).getTime();
   const x = (iso) => m.l + ((d(iso).getTime() - day0) / (dayN - day0)) * (W - m.l - m.r);
   const vals = h.flatMap((p) => [p.price, p.segment_avg]).filter((v) => v != null)
@@ -232,9 +235,12 @@ function drawHistory(plot, W) {
   }
   const path = (pts, key) => pts.map((p, i) => `${i ? "L" : "M"}${x(p.date).toFixed(1)},${y(p[key]).toFixed(1)}`).join("");
   const last = h.at(-1);
+  // Baseline sits above the threshold; keep their labels at least 13 px apart so they don't overlap.
+  const yB = y(deal.baseline_used), yT = y(deal.threshold_price), mid = (yB + yT) / 2;
+  const lblY = { avg: Math.min(yB, mid - 6.5), thr: Math.max(yT, mid + 6.5) };
   const refLine = (v, cls, text) => [
     svg("line", { class: `ref ${cls}`, x1: m.l, x2: right, y1: y(v), y2: y(v) }),
-    svg("text", { class: `ref-lbl ${cls}`, x: right + 6, y: y(v) + 4 }, text)];
+    svg("text", { class: `ref-lbl ${cls}`, x: right + 6, y: lblY[cls] + 4 }, text)];
 
   const cross = svg("line", { class: "cross", y1: m.t, y2: H - m.b, visibility: "hidden" });
   const hit = svg("rect", { class: "hit", x: m.l, y: 0, width: right - m.l, height: H });
@@ -346,17 +352,21 @@ function strip(deal, params) {
       el("h3", {}, `${deal.origin_name} – ${deal.dest_name}`, deal.dest_country ? `, ${deal.dest_country}` : "",
         deal.deal_since === deal.as_of ? el("span", { class: "badge" }, "nowa") : null),
       el("p", { class: "when" }, when, lastMinute(deal)),
-      ruler(deal),
-      proof(deal, params),
+      equation(deal, params),
       also(deal),
-      historyChart(deal),
-      market(deal, params),
-      deal.route_slug ? el("p", { class: "route-link" },
-        el("a", { href: `/trasy/${deal.route_slug}` }, `Wszystkie loty ${deal.origin_name} – ${deal.dest_name} i kalendarz cen`)) : null),
+      el("details", { class: "more" },
+        el("summary", {}, "Wyliczenie i historia ceny"),
+        ruler(deal),
+        proof(deal, params),
+        historyChart(deal),
+        market(deal, params),
+        deal.route_slug ? el("p", { class: "route-link" },
+          el("a", { href: `/trasy/${deal.route_slug}` }, `Wszystkie loty ${deal.origin_name} – ${deal.dest_name} i kalendarz cen`)) : null)),
     el("div", { class: "strip-price" },
       el("span", { class: "now" }, money(deal.current_price)),
-      el("span", { class: "per" }, "za osobę, tam i z powrotem"),
-      el("span", { class: "off" }, `−${pct.format(deal.discount_pct)}%`),
+      el("span", { class: "meta" },
+        el("span", { class: "per" }, deal.return_date ? "za osobę, w obie strony" : "za osobę"),
+        el("span", { class: "off" }, `−${pct.format(deal.discount_pct)}%`)),
       href ? el("a", { class: "cta", href, rel: "noopener", target: "_blank" },
         direct ? `Ten lot na ${op.name}` : `Szukaj na ${op.name}`) : null,
       shareButton(deal)));
@@ -463,6 +473,8 @@ function showLinked(data) {
   renderDeals(data);
   const card = document.getElementById(id);
   card?.classList.add("linked");
+  const more = card?.querySelector("details.more");
+  if (more) more.open = true;
   card?.scrollIntoView({ block: "start" });
 }
 

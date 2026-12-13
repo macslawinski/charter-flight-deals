@@ -128,20 +128,23 @@ h1 {
 
 /* ---------- toolbar ---------- */
 .toolbar {
-  display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; align-items: end;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.75rem; align-items: end;
   margin: 0 0 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border);
 }
+/* one row on desktop; wider columns for the long values (month names, sort order) */
+@media (min-width: 900px) { .toolbar { grid-template-columns: 1.1fr 1.2fr 1.3fr 0.9fr 0.95fr 1.45fr; } }
+.toolbar select, .toolbar input { width: 100%; min-width: 0; }
 .toolbar label { display: grid; gap: 0.3rem; font-size: var(--step--1); font-weight: 700; color: var(--ink-soft); }
 .toolbar select {
   font: inherit; font-size: var(--step-0); font-weight: 400; color: var(--ink);
-  min-height: 44px; padding: 0.4rem 2rem 0.4rem 0.75rem; cursor: pointer;
+  min-height: 44px; padding: 0.4rem 1.75rem 0.4rem 0.6rem; cursor: pointer;
   border: 1px solid var(--border-strong); border-radius: var(--radius); background-color: var(--card);
   transition: border-color var(--ease);
 }
 .toolbar select:hover, .toolbar input:hover { border-color: var(--threshold); }
 .toolbar input {
   font: inherit; font-size: var(--step-0); font-weight: 400; color: var(--ink);
-  min-height: 44px; width: 9rem; padding: 0.4rem 0.75rem;
+  min-height: 44px; padding: 0.4rem 0.6rem;
   border: 1px solid var(--border-strong); border-radius: var(--radius); background-color: var(--card);
 }
 .toolbar input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
@@ -166,7 +169,7 @@ h1 {
   transition: border-color var(--ease), box-shadow var(--ease);
 }
 .strip:hover { border-color: var(--border-strong); box-shadow: 0 1px 0 var(--border-strong); }
-.strip > * { padding: 1.25rem; }
+.strip > * { padding: 1rem 1.25rem; }
 
 .strip-route {
   border-right: 1px solid var(--border);
@@ -181,7 +184,17 @@ h1 {
 .strip-route small:first-of-type { margin-top: 0.5rem; }
 
 .strip-body h3 { margin: 0; font: 700 var(--step-1)/1.25 var(--font); color: var(--ink); }
-.strip-body .when { margin: 0.2rem 0 1rem; color: var(--ink-soft); }
+.strip-body .when { margin: 0.2rem 0 0.5rem; color: var(--ink-soft); }
+.strip-body .also { margin: 0.4rem 0 0; }
+
+/* folded details: ruler, full proof, history chart, regular airlines, route link */
+.more { margin-top: 0.5rem; }
+.more > summary {
+  display: inline-flex; align-items: center; min-height: 44px; cursor: pointer;
+  font-weight: 700; font-size: var(--step--1); color: var(--accent-hover);
+}
+.more > summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.more[open] > summary { margin-bottom: 0.25rem; }
 .badge {
   display: inline-block; margin-left: 0.6rem; padding: 0.05rem 0.5rem; border-radius: var(--radius);
   background: color-mix(in srgb, var(--accent) 12%, var(--card)); color: var(--accent-hover);
@@ -197,15 +210,16 @@ h1 {
 }
 .strip-price .now { font: 700 var(--step-3)/1 var(--font); color: var(--below); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .strip-price .per { font-size: var(--step--1); color: var(--ink-soft); }
+.strip-price .meta { display: flex; gap: 0.5rem; align-items: center; justify-content: end; flex-wrap: wrap; }
 .strip-price .off {
-  margin-top: 0.25rem; padding: 0.15rem 0.5rem; border-radius: var(--radius);
+  padding: 0.15rem 0.5rem; border-radius: var(--radius);
   background: color-mix(in srgb, var(--below) 12%, var(--card)); color: var(--below);
   font-weight: 700; font-variant-numeric: tabular-nums;
 }
 
 .cta {
   display: inline-flex; align-items: center; justify-content: center;
-  min-height: 44px; margin-top: 0.9rem; padding: 0.55rem 1rem;
+  min-height: 44px; margin-top: 0.6rem; padding: 0.55rem 1rem;
   background: var(--accent); color: #fff; border-radius: var(--radius);
   font-weight: 700; font-size: var(--step--1); text-decoration: none; text-align: center;
   transition: background-color var(--ease);
@@ -246,8 +260,8 @@ h1 {
 .ruler .lbl.thr { color: var(--threshold); top: 2.35rem; }
 
 .proof { margin: 0; font-variant-numeric: tabular-nums; }
-.proof .eq { font: 700 var(--step-0)/1.4 var(--font); }
-.proof .eq .ok { color: var(--below); }
+.proof.eq { font: 700 var(--step-0)/1.4 var(--font); }
+.proof.eq .ok { color: var(--below); }
 .proof .src { display: block; margin-top: 0.25rem; font-size: var(--step--1); color: var(--ink-soft); }
 
 /* price history: this flight vs. the segment's daily average, baseline and threshold as references */
@@ -393,8 +407,9 @@ button.cal-day:focus-visible { outline: 3px solid var(--accent); outline-offset:
     display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem;
   }
   .strip-price .now { white-space: nowrap; }
-  .strip-price .per { flex-basis: 100%; order: 3; }
-  .cta { flex-basis: 100%; order: 4; margin-top: 0.5rem; }
+  .strip-price .meta { justify-content: start; }
+  .cta { flex-basis: 100%; order: 4; margin-top: 0.25rem; }
+  .strip-price .share { order: 5; margin-top: 0; }
   .progress-row { grid-template-columns: 1fr auto; }
   .progress-row .bar { grid-column: 1 / -1; grid-row: 2; }
 }
