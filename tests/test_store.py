@@ -117,3 +117,26 @@ def test_offer_url_latest_run_wins_and_survives_missing(conn):
     store.upsert_offers(conn, [offer("1299", T1)], D)  # no link this run: keep the last one
     url = conn.execute("select offer_url from flights where flight_key = %s", (o.flight_key,)).fetchone()
     assert url == ("https://a.test/2",)
+
+
+def test_ingest_retry_due_picks_failed_operators_only(conn):
+    # Far future, so real rows loaded into cfd_local can't interfere.
+    slot = datetime(2030, 1, 10, 0, 17, tzinfo=UTC)
+    m = timedelta(minutes=1)
+
+    def fetch(op: str, response: dict[str, Any], error: str | None) -> None:
+        store.mark_parse_result(conn, store.save_raw_fetch(conn, op, {}, response, 200, slot + m),
+                                error)
+
+    fetch("tui", {"pages": []}, "$.pages: expected a non-empty list")  # failed: retry
+    fetch("exim", {}, None)                                             # clean: done
+    fetch("itaka", {"truncated": True, "fetch_error": "page 3: 403 from x; stopping run"}, None)
+    # r_pl: no fetch at all since the slot: retry
+
+    def due(now: datetime) -> list[str]:
+        return conn.execute("select public.ingest_retry_due(%s)", (now,)).fetchone()[0]
+
+    assert due(slot + 63 * m) == ["r_pl", "tui"]
+    store.mark_parse_result(conn, store.save_raw_fetch(conn, "tui", {}, {}, 200, slot + 64 * m),
+                            None)  # the 01:17 retry succeeded
+    assert due(slot + 123 * m) == ["r_pl"]
