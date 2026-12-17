@@ -11,6 +11,10 @@ on:
         description: "Also crawl Itaka, TUI and Exim (otherwise r.pl only)"
         type: boolean
         default: false
+      sources:
+        description: "Retry only these operators, space-separated (r_pl itaka tui exim); set by pg_cron's hourly retry, migration 026"
+        type: string
+        default: ""
   # No `schedule:` here: GitHub skipped or delayed cron runs by hours. The clock is pg_cron in
   # Supabase (db/migrations/020_ingest_dispatch_cron.sql): 00:17 and 16:17 UTC all operators
   # (itaka=true), 08:17 r.pl only. r.pl and the other sites run in parallel jobs: different
@@ -23,6 +27,7 @@ concurrency:
 
 jobs:
   rpl:
+    if: ${{ inputs.sources == '' || contains(inputs.sources, 'r_pl') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -42,7 +47,7 @@ jobs:
       # Segments are route + month, shared by both operators; Itaka-only deal segments are
       # prioritized on the next run. Must not block the deploy: a failure only shows as a warning.
       - run: python -m ingest.market
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && inputs.sources == '' }}
         continue-on-error: true
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
@@ -51,7 +56,7 @@ jobs:
   # Second operator, independent of r.pl: continue-on-error so an Itaka failure doesn't block
   # the deploy.
   itaka:
-    if: ${{ !inputs.market_only && inputs.itaka }}
+    if: ${{ !inputs.market_only && (inputs.sources == '' && inputs.itaka || contains(inputs.sources, 'itaka')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -69,7 +74,7 @@ jobs:
 
   # Third operator, same schedule as Itaka (12 requests, ~2 min).
   tui:
-    if: ${{ !inputs.market_only && inputs.itaka }}
+    if: ${{ !inputs.market_only && (inputs.sources == '' && inputs.itaka || contains(inputs.sources, 'tui')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -87,7 +92,7 @@ jobs:
 
   # Fourth operator, same schedule (1 request, ~1 min).
   exim:
-    if: ${{ !inputs.market_only && inputs.itaka }}
+    if: ${{ !inputs.market_only && (inputs.sources == '' && inputs.itaka || contains(inputs.sources, 'exim')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -109,6 +114,7 @@ jobs:
   # Alert: fails 7 days before the pg_cron dispatch token expires; GitHub emails the token owner
   # (runs are dispatched with their token). Not in web's `needs`, so the deploy is unaffected.
   token-expiry:
+    if: ${{ inputs.sources == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     env:
@@ -123,8 +129,9 @@ jobs:
           fi
 
   # Deploy once all crawls are done (Itaka/TUI/Exim may be skipped); not when r.pl failed.
+  # A retry without r.pl skips the rpl job, so it deploys too.
   web:
     needs: [rpl, itaka, tui, exim]
-    if: ${{ !cancelled() && needs.rpl.result == 'success' }}
+    if: ${{ !cancelled() && (needs.rpl.result == 'success' || needs.rpl.result == 'skipped' && inputs.sources != '') }}
     uses: ./.github/workflows/web.yml
     secrets: inherit
