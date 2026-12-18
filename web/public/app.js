@@ -328,9 +328,12 @@ function also(deal) {
 }
 
 // window_end is as_of - 1, so this counts days from as_of to departure.
+const leadDays = (deal) => Math.round((d(deal.outbound_date) - d(deal.window_end)) / 86400000) - 1;
+const LAST_MINUTE_DAYS = 14;
+
 function lastMinute(deal) {
-  const n = Math.round((d(deal.outbound_date) - d(deal.window_end)) / 86400000) - 1;
-  return n <= 14 ? el("span", { class: "badge" }, n <= 1 ? "Last minute: wylot jutro" : `Last minute: wylot za ${days(n)}`) : null;
+  const n = leadDays(deal);
+  return n <= LAST_MINUTE_DAYS ? el("span", { class: "badge" }, n <= 1 ? "Last minute: wylot jutro" : `Last minute: wylot za ${days(n)}`) : null;
 }
 
 function strip(deal, params) {
@@ -393,7 +396,7 @@ const SORTS = {
   newest: (a, b) => (b.deal_since ?? b.as_of).localeCompare(a.deal_since ?? a.as_of) || b.discount_pct - a.discount_pct,
 };
 
-const FILTERS = ["#origin", "#country", "#month", "#stay", "#max-price"];
+const FILTERS = ["#origin", "#country", "#month", "#lead", "#stay", "#max-price"];
 
 function matches(x) {
   const origin = $("#origin").value, country = $("#country").value, month = $("#month").value;
@@ -401,6 +404,7 @@ function matches(x) {
   const max = Number($("#max-price").value) || Infinity;
   return (!origin || x.origin_iata === origin) && (!country || x.dest_country === country)
     && (!month || x.outbound_date.startsWith(month))
+    && (!$("#lead").value || leadDays(x) > LAST_MINUTE_DAYS)
     && (x.stay_days == null || (x.stay_days >= lo && x.stay_days <= hi))
     && x.current_price <= max;
 }
