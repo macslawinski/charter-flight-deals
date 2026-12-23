@@ -26,6 +26,7 @@ from ingest.sources._packages import (
     cheapest,
     crawl_days,
     offer_key,
+    offer_url,
 )
 
 SOURCE = "itaka_lm"
@@ -115,7 +116,7 @@ def _details(row: dict[str, Any]) -> Details:
         "nights": row["duration"]["nights"],
         "board": stay["participantGroups"][0]["meal"]["title"],
         "airports": [flight["departure"]["title"]],
-        "url": SITE + row["url"] if row["url"] else None,  # the page then shows no button
+        "url": offer_url(SITE, row["url"]) if row["url"] else None,  # the page then shows no button
     }, None if low is None else as_price(low, "omnibusFirstAdultPrice") / 100
 
 

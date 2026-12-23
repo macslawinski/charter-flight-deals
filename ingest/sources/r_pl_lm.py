@@ -17,6 +17,7 @@ from ingest.sources._packages import (
     cheapest,
     crawl_days,
     offer_key,
+    offer_url,
 )
 
 SOURCE = "r_pl_lm"
@@ -86,9 +87,6 @@ def parse_details(block: Any) -> Details:
     """Display fields of one offer, and the lowest 30-day price the operator states (if any)."""
     info, cost = req(block, "BazoweInformacje", "block"), req(block, "Cena", "block")
     _per_person(cost, "block.Cena")
-    url = req(info, "OfertaUrl", "block")
-    if not url.startswith("/"):
-        raise ParseError(f"unexpected offer URL: {url!r}")
     low = cost.get("CenaOmnibus")
     return {
         "name": req(info, "OfertaNazwa", "block").strip(),
@@ -96,7 +94,7 @@ def parse_details(block: Any) -> Details:
         "nights": req(info, "LiczbaNocy", "block"),
         "board": ", ".join(b["Nazwa"] for b in block.get("Wyzywienia") or []),
         "airports": [req(p, "Nazwa", "block") for p in req(block, "Przystanki", "block")],
-        "url": SITE + url,
+        "url": offer_url(SITE, req(info, "OfertaUrl", "block")),
     }, None if low is None else as_price(low, "block.Cena.CenaOmnibus")
 
 

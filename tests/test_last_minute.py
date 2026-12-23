@@ -138,6 +138,16 @@ def test_provider_fails_loudly(name, change, message):
         lm.PROVIDERS[name].parse(bundle)
 
 
+@pytest.mark.parametrize(("name", "field"), [
+    ("itaka_lm", "url"), ("exim_lm", "detailUrl"), ("sunfun_lm", "url")])
+def test_offer_link_stays_on_the_operators_site(name, field):
+    provider: Any = lm.PROVIDERS[name]
+    offer = provider.parse(PACKAGES[name])[0]
+    for bad in (".evil.example/x", "@evil.example/x", "https://evil.example/x"):
+        with pytest.raises(ParseError, match="unexpected offer URL"):
+            provider.fetch_details(None, None, [replace(offer, raw={**offer.raw, field: bad})])
+
+
 def test_a_crawl_without_any_offer_is_an_error_not_an_empty_day():
     bundle = {**PACKAGES["sunfun_lm"], "days": {"2027-01-07": [], "2027-01-08": []}}
     with pytest.raises(ParseError, match="no offers in any of 2 days"):

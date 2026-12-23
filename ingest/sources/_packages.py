@@ -39,6 +39,13 @@ def offer_key(operator: str, *parts: object) -> str:
     return "|".join((operator, *(str(p).replace("|", "/") for p in parts)))
 
 
+def offer_url(site: str, path: Any) -> str:
+    """The offer's address, on the operator's own host: "https://r.pl" + ".evil.com" is another site."""
+    if not isinstance(path, str) or not path.startswith("/"):
+        raise ParseError(f"unexpected offer URL: {path!r}")
+    return site + path
+
+
 def crawl_days(name: str, version: int, passengers: int, source: SourceConfig, today: date,
                fetch_day: Callable[[date], Any]) -> dict[str, Any]:
     """The raw bundle: `fetch_day` for each departure day of the horizon, until one fails."""

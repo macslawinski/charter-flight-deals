@@ -24,6 +24,7 @@ from ingest.sources._packages import (
     cheapest,
     crawl_days,
     offer_key,
+    offer_url,
 )
 
 SOURCE = "exim_lm"
@@ -105,7 +106,7 @@ def _details(row: dict[str, Any]) -> Details:
         "nights": tour["nightsCount"],
         "board": tour["rooms"][0]["meal"],
         "airports": [tour["segments"][0]["airport"]["from"]],
-        "url": SITE + row["detailUrl"],
+        "url": offer_url(SITE, row["detailUrl"]),
     }, None  # price.lowestPrice was null in all 871 offers seen, so its unit is unknown: not used
 
 

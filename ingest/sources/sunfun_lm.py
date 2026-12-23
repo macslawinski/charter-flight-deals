@@ -24,6 +24,7 @@ from ingest.sources._packages import (
     cheapest,
     crawl_days,
     offer_key,
+    offer_url,
 )
 
 SOURCE = "sunfun_lm"
@@ -110,7 +111,7 @@ def _details(row: dict[str, Any]) -> Details:
         "nights": term["nights"],
         "board": _variant(row)["board"]["value"],
         "airports": [term["departureName"]],
-        "url": f"{SITE}{row['url'].partition('?')[0]}?{query}",
+        "url": f"{offer_url(SITE, row['url']).partition('?')[0]}?{query}",
     }, None
 
 
