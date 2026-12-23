@@ -3,7 +3,7 @@
 [defaults]
 min_delay_seconds = 3.0
 max_delay_seconds = 8.0
-max_requests_per_run = 250   # r.pl full crawl is ~1 + 38 + ~50 requests; see ingest/sources/r_pl.py
+max_requests_per_run = 250   # r.pl full crawl is ~175 requests (December 2026); see ingest/sources/r_pl.py
 max_retries = 4
 timeout_seconds = 30
 user_agent = "charter-flight-deals/0.1 (price research PoC)"
@@ -88,7 +88,7 @@ horizon_days = 365          # vars[startdateto] = today + horizon_days
 # Discovered 2026-12-02. Prices come from the public SAMO ticket search (search.anextour.com.pl);
 # the site's own webapi price endpoint answers 401 to non-browser clients and is NOT used. The
 # webapi metadata endpoints (origins, destinations, date bitmaps) answer us normally. One run =
-# ~50 metadata + ~250 PRICES requests (60-day horizon, ~7 and ~14 nights); see ingest/sources/anex.py.
+# ~165 requests, metadata included (60-day horizon, ~7 and ~14 nights); see ingest/sources/anex.py.
 [sources.anex]
 operator = "anex"
 enabled = true

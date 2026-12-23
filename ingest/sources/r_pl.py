@@ -22,11 +22,10 @@ from decimal import Decimal
 from typing import Any
 from urllib.parse import urlencode
 
-import httpx
-
 from ingest.config import SourceConfig
 from ingest.http_client import Fetcher
 from ingest.models import FlightOffer, ParseError
+from ingest.sources._common import FETCH_ERRORS, as_iata, check_bundle, make_bundle, req
 
 OPERATOR = "r_pl"
 SITE = "https://r.pl/bilety-czarterowe"
@@ -77,28 +76,20 @@ def crawl(client: Fetcher, source: SourceConfig, today: date) -> dict[str, Any]:
             path=PATH_DESTINATIONS,
             params=[("oneWay", "false"), *births, ("sortowanie", "cena")],
         ).json()
-        iatas = [_req(d, "Klucz", f"$.Destynacje[{i}]") for i, d in
-                 enumerate(_req(destinations, "Destynacje", "$"))]
+        iatas = [req(d, "Klucz", f"$.Destynacje[{i}]") for i, d in
+                 enumerate(req(destinations, "Destynacje", "$"))]
         for iata in iatas:
             _crawl_destination(client, source, iata, births, dmin, dmax, batch_size,
                                outbound, inbound)
-    except (RuntimeError, httpx.HTTPError) as e:  # RequestCapReached, BlockedError, give-up
+    except FETCH_ERRORS as e:
         log.error("r_pl crawl stopped: %s (%d/%d destinations)", e, len(inbound), len(iatas))
         truncated, fetch_error = True, str(e)
         for iata in set(outbound) - set(inbound):
             del outbound[iata]
 
-    return {
-        "bundle_version": BUNDLE_VERSION,
-        "operator": OPERATOR,
-        "passengers": len(births),
-        "fetched_for": today.isoformat(),
-        "truncated": truncated,
-        "fetch_error": fetch_error,
-        "destinations": destinations,
-        "outbound": outbound,
-        "inbound": inbound,
-    }
+    return make_bundle(OPERATOR, BUNDLE_VERSION, len(births), today, truncated=truncated,
+                       fetch_error=fetch_error, destinations=destinations, outbound=outbound,
+                       inbound=inbound)
 
 
 def _crawl_destination(
@@ -135,12 +126,6 @@ def _crawl_destination(
 # --------------------------------------------------------------------------- parsing
 
 
-def _req(obj: Any, key: str, path: str) -> Any:
-    if not isinstance(obj, dict) or key not in obj or obj[key] is None:
-        raise ParseError(f"missing required field {path}.{key}")
-    return obj[key]
-
-
 def _list(obj: Any, path: str) -> list[Any]:
     if not isinstance(obj, list):
         raise ParseError(f"expected list at {path}, got {type(obj).__name__}")
@@ -148,10 +133,7 @@ def _list(obj: Any, path: str) -> list[Any]:
 
 
 def _iata(obj: Any, path: str) -> str:
-    code = _req(obj, "Iata", path)
-    if not (isinstance(code, str) and len(code) == 3 and code.isalpha() and code.isupper()):
-        raise ParseError(f"bad IATA code at {path}.Iata: {code!r}")
-    return code
+    return as_iata(req(obj, "Iata", path), f"{path}.Iata")
 
 
 def _date(value: Any, path: str) -> date:
@@ -170,14 +152,12 @@ def _offer_url(slug: str | None, out_date: date, out_id: Any, ret_id: Any) -> st
 
 def parse(data: Any, observed_at: datetime) -> list[FlightOffer]:
     """Map one raw bundle to round-trip FlightOffers. Raise ParseError on unexpected shape."""
-    if not isinstance(data, dict) or data.get("bundle_version") != BUNDLE_VERSION:
-        got = list(data)[:8] if isinstance(data, dict) else type(data).__name__
-        raise ParseError(f"not an r_pl bundle v{BUNDLE_VERSION} (got {got})")
-    pax = _req(data, "passengers", "$")
+    check_bundle(data, OPERATOR, BUNDLE_VERSION)
+    pax = req(data, "passengers", "$")
     if not isinstance(pax, int) or pax < 1:
         raise ParseError(f"bad $.passengers: {pax!r}")
-    outbound = _req(data, "outbound", "$")
-    inbound = _req(data, "inbound", "$")
+    outbound = req(data, "outbound", "$")
+    inbound = req(data, "inbound", "$")
 
     # IATA -> "country/city" slug of r.pl's destination page (optional: no slug, no deep link)
     slugs = {d.get("Klucz"): f"{d.get('PanstwoUrl')}/{d.get('NazwaUrl')}"
@@ -190,25 +170,25 @@ def parse(data: Any, observed_at: datetime) -> list[FlightOffer]:
         by_pakiet: dict[str, tuple[date, dict[str, Any]]] = {}
         for gi, group in enumerate(_list(out_groups, f"$.outbound.{dest}")):
             gpath = f"$.outbound.{dest}[{gi}]"
-            out_date = _date(_req(group, "Data", gpath), f"{gpath}.Data")
-            for ticket in _list(_req(group, "Bilety", gpath), f"{gpath}.Bilety"):
+            out_date = _date(req(group, "Data", gpath), f"{gpath}.Data")
+            for ticket in _list(req(group, "Bilety", gpath), f"{gpath}.Bilety"):
                 for p in ticket.get("Pakiety") or []:
                     by_pakiet[p] = (out_date, ticket)
 
         for gi, group in enumerate(_list(inbound.get(dest, []), f"$.inbound.{dest}")):
             gpath = f"$.inbound.{dest}[{gi}]"
-            ret_date = _date(_req(group, "Data", gpath), f"{gpath}.Data")
-            for ti, ret in enumerate(_list(_req(group, "Bilety", gpath), f"{gpath}.Bilety")):
+            ret_date = _date(req(group, "Data", gpath), f"{gpath}.Data")
+            for ti, ret in enumerate(_list(req(group, "Bilety", gpath), f"{gpath}.Bilety")):
                 tpath = f"{gpath}.Bilety[{ti}]"
-                bind = _req(ret, "BindId", tpath)
+                bind = req(ret, "BindId", tpath)
                 if bind not in by_pakiet:
                     raise ParseError(f"{tpath}.BindId {bind!r} has no matching outbound pakiet")
                 out_date, out = by_pakiet[bind]
-                total = _req(ret, "CenaRazem", tpath)
+                total = req(ret, "CenaRazem", tpath)
                 if not isinstance(total, int | float) or total <= 0:
                     raise ParseError(f"bad price at {tpath}.CenaRazem: {total!r}")
-                origin = _iata(_req(out, "Wylot", "outbound ticket"), f"pakiet {bind} Wylot")
-                dest_iata = _iata(_req(out, "Przylot", "outbound ticket"), f"pakiet {bind} Przylot")
+                origin = _iata(req(out, "Wylot", "outbound ticket"), f"pakiet {bind} Wylot")
+                dest_iata = _iata(req(out, "Przylot", "outbound ticket"), f"pakiet {bind} Przylot")
                 if dest_iata != dest:
                     raise ParseError(f"pakiet {bind}: outbound lands at {dest_iata}, expected {dest}")
                 if ret_date < out_date:

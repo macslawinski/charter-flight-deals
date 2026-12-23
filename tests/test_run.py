@@ -1,10 +1,16 @@
-"""Run-level failure handling: whatever goes wrong while crawling leaves a raw_fetches row."""
+"""ingest.run end to end: a normal run, and whatever goes wrong leaves a raw_fetches row."""
 
+import json
+from contextlib import nullcontext
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
+from test_store import conn  # noqa: F401  (fixture)
 
-from ingest import run
+from ingest import run, store
+from ingest.config import load_settings
 from ingest.http_client import BlockedError
 from ingest.sources import exim
 
@@ -45,3 +51,63 @@ def test_blocked_before_any_offer_is_not_a_successful_run(db, monkeypatch):
     assert "403 from " in db.save_raw_fetch.call_args.args[3]["fetch_error"]
     assert db.mark_parse_result.call_args.args[2] == "nothing fetched: 403 from x; stopping run"
     db.refresh_deals.assert_not_called()
+
+
+@pytest.fixture
+def local_db(conn, monkeypatch):  # noqa: F811
+    """main() against cfd_local, inside the test's transaction: nothing is committed."""
+    monkeypatch.setattr(conn, "commit", lambda: None)
+    monkeypatch.setattr(store, "connect", lambda _url: nullcontext(conn))
+    conn.execute("delete from raw_fetches")
+    return conn
+
+
+FIXTURE = Path(__file__).parent / "fixtures" / "exim_sample.json"
+
+
+def raw_rows(c) -> list[tuple]:
+    return c.execute("select operator, parse_ok, parse_error, request->>'code_version' "
+                     "from raw_fetches").fetchall()
+
+
+def test_normal_run_writes_raw_offers_and_deals(local_db):
+    version = run.code_version(load_settings().sources["exim"])
+    assert run.main([*ARGS, "--from-file", str(FIXTURE)]) == 0
+    assert raw_rows(local_db) == [("exim", True, None, version)]
+    n = local_db.execute("select count(*) from price_snapshots s join flights f using (flight_key) "
+                         "where f.operator = 'exim' and s.last_observed_at > now() - interval '1 hour'"
+                         ).fetchone()[0]
+    assert n == len(exim.parse(json.loads(FIXTURE.read_text(encoding="utf-8")), datetime.now(UTC)))
+
+
+def test_parse_error_keeps_the_raw_row_and_exits_1(local_db, tmp_path):
+    bad = tmp_path / "bad.json"
+    bad.write_text(json.dumps({"bundle_version": 99}), encoding="utf-8")
+    assert run.main([*ARGS, "--from-file", str(bad)]) == 1
+    ((operator, ok, error, _),) = raw_rows(local_db)
+    assert (operator, ok) == ("exim", False) and "not a valid exim bundle" in error
+
+
+def test_code_version_differs_per_source():
+    sources = load_settings().sources
+    assert run.code_version(sources["anex"]) == run.code_version(sources["anex"])
+    assert run.code_version(sources["anex"]) != run.code_version(sources["exim"])
+
+
+def test_check_anex_reports_stale_data_and_old_code(local_db):
+    from check_anex import problems
+
+    now = datetime.now(UTC)
+
+    def fetch(hours_ago: int, version: str, response: dict) -> None:
+        raw_id = store.save_raw_fetch(local_db, "anex", {"code_version": version}, response, 200,
+                                      now - timedelta(hours=hours_ago))
+        store.mark_parse_result(local_db, raw_id, None)
+
+    assert len(problems(local_db, now, "new")) == 2  # never ran
+    fetch(40, "old", {})
+    fetch(12, "old", {"truncated": True})  # incomplete: doesn't count as fresh
+    stale, old = problems(local_db, now, "new")
+    assert "no complete Anex crawl" in stale and "used code old" in old
+    fetch(1, "new", {})
+    assert problems(local_db, now, "new") == []

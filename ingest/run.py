@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import logging
 import sys
@@ -14,7 +15,7 @@ from zoneinfo import ZoneInfo
 import psycopg
 
 from ingest import store
-from ingest.config import load_settings
+from ingest.config import SourceConfig, load_settings
 from ingest.http_client import PoliteClient
 from ingest.models import ParseError
 from ingest.sources import anex, exim, itaka, r_pl, tui
@@ -24,6 +25,17 @@ PARSERS = {"r_pl": r_pl, "itaka": itaka, "tui": tui, "exim": exim, "anex": anex}
 WARSAW = ZoneInfo("Europe/Warsaw")
 
 log = logging.getLogger("ingest")
+
+
+def code_version(source: SourceConfig) -> str:
+    """Hash of the code and config a crawl of `source` runs on. Saved with every raw fetch: Anex runs
+    from a hand-deployed copy (homeassistant-addon/), scripts/check_anex.py compares the two."""
+    h = hashlib.sha256(repr(source).encode())  # env var names only, no cookie or token values
+    for name in ("run", "config", "http_client", "models", "store", "sources/_common",
+                 f"sources/{source.name}"):
+        # read_text: same hash for CRLF (Windows checkout, copied to the add-on) and LF (CI)
+        h.update((Path(__file__).parent / f"{name}.py").read_text(encoding="utf-8").encode())
+    return h.hexdigest()[:12]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -54,13 +66,13 @@ def main(argv: list[str] | None = None) -> int:
             log.error("cannot connect to the database: %s", e)
             return 2
 
-    request_info: dict[str, Any] = {"source": args.source}
+    source = settings.sources[args.source]
+    request_info: dict[str, Any] = {"source": args.source, "code_version": code_version(source)}
     crawl_error: str | None = None
     if args.from_file:
         bundle = json.loads(args.from_file.read_text(encoding="utf-8"))
         request_info["from_file"] = args.from_file.name
     else:
-        source = settings.sources[args.source]
         if not source.enabled:
             log.error("source %s is disabled in config/sources.toml", args.source)
             return 2
@@ -68,7 +80,7 @@ def main(argv: list[str] | None = None) -> int:
             try:
                 bundle = source_mod.crawl(client, source, observed_at.astimezone(WARSAW).date())
             except Exception as e:
-                # Still leave a raw_fetches row: the hourly retry (migration 026) reads the cause there.
+                # Still leave a raw_fetches row: the hourly retry (migration 027) reads the cause there.
                 log.exception("crawl failed")
                 crawl_error = f"{type(e).__name__}: {e}"
                 bundle = {"operator": args.source, "truncated": True, "fetch_error": crawl_error}

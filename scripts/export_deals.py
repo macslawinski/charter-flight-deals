@@ -26,19 +26,17 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
 from ingest import store
+from ingest.airports import POLISH_AIRPORTS
 from ingest.config import load_settings
 
 DEFAULT_OUT = REPO_ROOT / "web" / "public" / "deals.json"
 SCHEMA_VERSION = 1
 
-# Display names of Polish departure airports (r.pl's "Wylot.Przystanek"); unknown codes show as IATA.
-ORIGINS = {
-    "BZG": "Bydgoszcz", "GDN": "Gdańsk", "KRK": "Kraków", "KTW": "Katowice", "LCJ": "Łódź",
-    "LUZ": "Lublin", "POZ": "Poznań", "RZE": "Rzeszów", "SZZ": "Szczecin", "WAW": "Warszawa",
-    "WMI": "Warszawa-Modlin", "WRO": "Wrocław", "OSZ": "Koszalin", "SZY": "Olsztyn-Mazury",
-}
-
 log = logging.getLogger("export")
+
+
+def origin_name(code: str) -> str:
+    return POLISH_AIRPORTS[code][0] if code in POLISH_AIRPORTS else code
 
 
 def slugify(text: str) -> str:
@@ -49,7 +47,7 @@ def slugify(text: str) -> str:
 
 def route_slug(origin_iata: str, dest_name: str, dest_iata: str) -> str:
     """URL slug of a route page (build_pages.py), e.g. 'katowice-hurghada-hrg'; IATA keeps it unique."""
-    return f"{slugify(ORIGINS.get(origin_iata, origin_iata))}-{slugify(dest_name)}-{dest_iata.lower()}"
+    return f"{slugify(origin_name(origin_iata))}-{slugify(dest_name)}-{dest_iata.lower()}"
 
 _DEALS = """
 select d.as_of, d.flight_key, f.operator, f.origin_iata, f.dest_iata,
@@ -186,7 +184,8 @@ def _flight_id(d: dict[str, Any]) -> str:
     """One physical flight: route, dates and normalized number; deals without a number stay apart."""
     if not d.get("flight_no"):
         return d["flight_key"]
-    return "|".join(str(d[k]) for k in ("origin_iata", "dest_iata", "outbound_date", "return_date"))         + "|" + same_flight(d["flight_no"])
+    route = "|".join(str(d[k]) for k in ("origin_iata", "dest_iata", "outbound_date", "return_date"))
+    return f"{route}|{same_flight(d['flight_no'])}"
 
 
 def one_per_flight(deals: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -257,7 +256,7 @@ def _market(r: dict[str, Any] | None) -> dict[str, Any] | None:
     link = m.pop("link", None)
     m["url"] = f"{AVIASALES}{link}" if isinstance(link, str) and link.startswith("/") else None
     if m.get("origin_airport"):
-        m["origin_airport_name"] = ORIGINS.get(m["origin_airport"], m["origin_airport"])
+        m["origin_airport_name"] = origin_name(m["origin_airport"])
     m["airline_name"] = m.get("airline_name") or m.get("airline")
     return m
 
@@ -318,7 +317,7 @@ def build_payload(conn: psycopg.Connection[Any], generated_at: datetime) -> dict
         ).fetchall()
 
     for d in deals:
-        d["origin_name"] = ORIGINS.get(d["origin_iata"], d["origin_iata"])
+        d["origin_name"] = origin_name(d["origin_iata"])
         d["dest_name"] = d["dest_name"] or d["dest_iata"]
         d["market"] = _market(market.get(d["flight_key"]))
         d["history"] = history.get(d["flight_key"], [])
@@ -326,7 +325,7 @@ def build_payload(conn: psycopg.Connection[Any], generated_at: datetime) -> dict
         d["route_slug"] = route_slug(d["origin_iata"], d["dest_name"], d["dest_iata"])
     deals = one_per_flight(deals)
     for a in archive:
-        a["origin_name"] = ORIGINS.get(a["origin_iata"], a["origin_iata"])
+        a["origin_name"] = origin_name(a["origin_iata"])
         a["dest_name"] = a["dest_name"] or a["dest_iata"]
     archive = one_per_flight(archive)
     return {

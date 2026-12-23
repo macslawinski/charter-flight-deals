@@ -30,11 +30,12 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
-from export_deals import ORIGINS, route_slug, slugify
+from export_deals import origin_name, route_slug, slugify
 from og_image import route_image
 from PIL import Image
 
 from ingest import store
+from ingest.airports import POLISH_AIRPORTS
 from ingest.config import load_settings
 
 log = logging.getLogger("pages")
@@ -46,12 +47,6 @@ OPERATORS = {"r_pl": "r.pl", "itaka": "Itaka", "tui": "TUI", "exim": "Exim Tours
 # shortcut: Itaka booking links are ~800 chars; skipping long ones keeps big route pages small.
 # Upgrade if Itaka offers a short per-flight URL.
 MAX_URL = 300
-# "z Katowic": genitive of departure airports (export_deals.ORIGINS); unknown codes stay as-is.
-ORIGINS_GEN = {
-    "BZG": "Bydgoszczy", "GDN": "Gdańska", "KRK": "Krakowa", "KTW": "Katowic", "LCJ": "Łodzi",
-    "LUZ": "Lublina", "POZ": "Poznania", "RZE": "Rzeszowa", "SZZ": "Szczecina", "WAW": "Warszawy",
-    "WMI": "Warszawy-Modlina", "WRO": "Wrocławia", "OSZ": "Koszalina", "SZY": "Olsztyna-Mazur",
-}
 MONTHS = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień",
           "wrzesień", "październik", "listopad", "grudzień"]
 MONTHS_GEN = ["stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia",
@@ -69,16 +64,12 @@ join flights f on f.flight_key = e.flight_key
 join price_snapshots s on s.flight_key = e.flight_key and s.snapshot_date = %(as_of)s
 left join destinations dest on dest.iata = e.dest_iata
 where e.outbound_date > %(as_of)s
-order by e.origin_iata, e.dest_iata, e.outbound_date, s.price_last
+order by e.origin_iata, e.dest_iata, e.outbound_date, s.price_last, e.return_date, e.flight_key
 """
 
 
-def origin_name(code: str) -> str:
-    return ORIGINS.get(code) or code
-
-
 def origin_gen(code: str) -> str:
-    return ORIGINS_GEN.get(code) or origin_name(code)
+    return POLISH_AIRPORTS[code][1] if code in POLISH_AIRPORTS else code
 
 
 def origin_slug(code: str) -> str:

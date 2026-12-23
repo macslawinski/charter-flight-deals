@@ -81,7 +81,7 @@ def test_unexpected_shape_fails_loudly(old, new, msg):
 
 
 def test_not_an_anex_bundle_and_bundle_error():
-    with pytest.raises(ParseError, match="not an anex bundle"):
+    with pytest.raises(ParseError, match="not a valid anex bundle"):
         anex.parse({**SAMPLE, "operator": "exim"}, NOW)
     with pytest.raises(ParseError, match="boom"):
         anex.parse({**SAMPLE, "error": "boom"}, NOW)
@@ -147,7 +147,32 @@ def test_crawl_fetch_error_marks_truncation():
     assert bundle["truncated"] is True and bundle["requests"] == []
 
 
-def test_crawl_unknown_response_is_an_error():
-    bundle = anex.crawl(FakeClient("<p>Przerwa techniczna</p>"), SOURCE, START)
+class RoutesClient(FakeClient):
+    """Several destinations; PRICES of those listed in `bad` answer with an unknown page."""
+
+    def __init__(self, targets: list[str], bad: set[str]):
+        super().__init__(script(SAMPLE["requests"][0]["flights"]))
+        self.targets, self.bad = targets, bad
+
+    def fetch(self, source, payload=None, *, path="", params=None):
+        resp = super().fetch(source, payload, path=path, params=params)
+        if path == "Targets":
+            return httpx.Response(200, json={"Tickets_TARGETS": [{"id": t} for t in self.targets]})
+        if not path and dict(params or [])["TOWNTOINC"] in self.bad:
+            return httpx.Response(200, text="<p>Przerwa techniczna</p>")
+        return resp
+
+
+def test_one_bad_route_is_skipped_and_marks_truncation():
+    bundle = anex.crawl(RoutesClient(["1.5", "2.5", "3.5"], {"2"}), SOURCE, START)
+    assert [r["target"] for r in bundle["requests"]] == ["1.5", "3.5"]
+    assert bundle["truncated"] is True and "ehtml" in bundle["fetch_error"]
+    assert bundle["error"] is None and len(anex.parse(bundle, NOW)) == 8
+
+
+def test_several_bad_routes_stop_the_crawl_and_fail_parse():
+    client = RoutesClient(["1.5", "2.5", "3.5", "4.5"], {"1", "2", "3", "4"})
+    bundle = anex.crawl(client, SOURCE, START)
+    assert len([c for c in client.calls if c[0] == SOURCE.url]) == 3
     with pytest.raises(ParseError, match="ehtml"):
         anex.parse(bundle, NOW)

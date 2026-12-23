@@ -45,3 +45,51 @@ def test_transient_transport_error_is_retried(monkeypatch):
         c._client = httpx.Client(transport=httpx.MockTransport(handler))
         resp = c.fetch(replace(s.sources["itaka"], url="https://example.test/"))
     assert resp.json() == {"ok": True} and len(calls) == 2
+
+
+def _fetch_429(monkeypatch, retry_after: str | None) -> tuple[list[float], int]:
+    """Always answer 429; returns (sleeps before retries, requests sent). Expects giving up."""
+    import httpx
+
+    from ingest import http_client
+
+    sleeps, calls = [], []
+    monkeypatch.setattr(http_client.time, "sleep", sleeps.append)
+    monkeypatch.setattr(http_client.random, "uniform", lambda _lo, _hi: 0)
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(429, headers={"Retry-After": retry_after} if retry_after else {})
+
+    s = replace(load_settings(), max_retries=2)
+    with http_client.PoliteClient(s) as c:
+        c._client = httpx.Client(transport=httpx.MockTransport(handler))
+        with pytest.raises(RuntimeError, match="giving up"):
+            c.fetch(replace(s.sources["itaka"], url="https://example.test/"))
+    return [x for x in sleeps if x], len(calls)
+
+
+def test_no_sleep_after_the_last_attempt(monkeypatch):
+    assert _fetch_429(monkeypatch, "7") == ([7, 7], 3)
+    assert _fetch_429(monkeypatch, None) == ([5, 10], 3)
+
+
+def test_long_retry_after_ends_the_run_instead_of_waiting_or_retrying_early(monkeypatch):
+    assert _fetch_429(monkeypatch, "3600") == ([], 1)
+
+
+def test_retry_after_http_date():
+    from datetime import UTC, datetime, timedelta
+    from email.utils import format_datetime
+
+    import httpx
+
+    from ingest.http_client import _retry_after
+
+    def wait(value: str) -> float | None:
+        return _retry_after(httpx.Response(429, headers={"Retry-After": value}))
+
+    in_a_minute = format_datetime(datetime.now(UTC) + timedelta(seconds=60), usegmt=True)
+    assert wait(in_a_minute) == pytest.approx(60, abs=3)
+    assert wait("Wed, 21 Oct 2015 07:28:00 GMT") == 0
+    assert wait("soon") is None

@@ -23,17 +23,22 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
-import httpx
-
 from ingest.config import SourceConfig
 from ingest.http_client import Fetcher
 from ingest.models import FlightOffer, ParseError
+from ingest.sources._common import (
+    FETCH_ERRORS,
+    MAX_SHAPE_ERRORS,
+    as_iata,
+    check_bundle,
+    make_bundle,
+    req,
+)
 
 OPERATOR = "tui"
 BUNDLE_VERSION = 1
 RESULT_CAP = 1500  # server-side cap on totalResults; also our page size (one page per origin)
 
-_IATA = re.compile(r"^[A-Z]{3}$")
 _DATE = re.compile(r"^\d{2}\.\d{2}\.\d{4}$")
 _PRICE = re.compile(r"^\d{1,6}(?:[.,]\d{1,2})?$")
 _POINT_KEYS = ("airportCode", "date", "time")
@@ -91,65 +96,59 @@ def trim_offer(o: Any) -> Any:
 def crawl(client: Fetcher, source: SourceConfig, today: date) -> dict[str, Any]:
     """One request per departure airport; returns the raw bundle (JSON-serializable).
 
-    Unexpected shape or an origin at the result cap is recorded as an error page and stops the
-    crawl (``parse`` then fails loudly). A fetch failure stops the crawl and marks it truncated,
-    keeping the origins fetched so far.
+    - Unexpected shape, missing offers or an origin at the result cap: recorded as an error page
+      and the run marked truncated; the other origins are kept. MAX_SHAPE_ERRORS of them stop the
+      crawl and ``parse`` fails loudly.
+    - Fetch failure: the crawl stops and is marked truncated, keeping the origins fetched so far.
     """
     pages: list[dict[str, Any]] = []
-    truncated, fetch_error = False, None
+    errors: list[str] = []
     for origin in source.payload.get("origins", []):
         try:
-            obj = client.fetch(source, request_body(source, origin)).json()
-        except (RuntimeError, httpx.HTTPError) as e:  # RequestCapReached, BlockedError, give-up
+            items, total = _origin_offers(client, source, origin)
+        except FETCH_ERRORS as e:
             log.error("tui crawl stopped at %s: %s", origin, e)
-            truncated, fetch_error = True, f"{origin}: {e}"
+            errors.append(f"{origin}: {e}")
             break
-        except ValueError as e:  # not JSON
-            pages.append({"origin": origin, "error": f"not JSON: {e}"})
-            break
-        pag = obj.get("pagination") if isinstance(obj, dict) else None
-        items = obj.get("offers") if isinstance(obj, dict) else None
-        total = pag.get("totalResults") if isinstance(pag, dict) else None
-        if not isinstance(items, list) or not isinstance(total, int):
-            got = list(obj)[:8] if isinstance(obj, dict) else type(obj).__name__
-            pages.append({"origin": origin, "error": f"unexpected shape: {got}"})
-            break
-        if total >= RESULT_CAP:
-            pages.append({"origin": origin,
-                          "error": f"totalResults {total} at the {RESULT_CAP} cap: split the query"})
-            break
+        except ValueError as e:  # not JSON, or ParseError
+            log.error("tui %s: %s", origin, e)
+            pages.append({"origin": origin, "error": str(e)})
+            errors.append(f"{origin}: {e}")
+            if len(errors) >= MAX_SHAPE_ERRORS:
+                break
+            continue
         log.info("tui %s: %d offers (%d reported)", origin, len(items), total)
         pages.append({"origin": origin, "total": total, "offers": [trim_offer(o) for o in items]})
 
-    return {
-        "bundle_version": BUNDLE_VERSION,
-        "operator": OPERATOR,
-        "passengers": int(source.payload.get("adults", 1)),
-        "fetched_for": today.isoformat(),
-        "truncated": truncated,
-        "fetch_error": fetch_error,
-        "pages": pages,
-    }
+    return make_bundle(OPERATOR, BUNDLE_VERSION, int(source.payload.get("adults", 1)), today,
+                       truncated=bool(errors), fetch_error="; ".join(errors) or None, pages=pages)
+
+
+def _origin_offers(client: Fetcher, source: SourceConfig, origin: str) -> tuple[list[Any], int]:
+    obj = client.fetch(source, request_body(source, origin)).json()
+    pag = obj.get("pagination") if isinstance(obj, dict) else None
+    items = obj.get("offers") if isinstance(obj, dict) else None
+    total = pag.get("totalResults") if isinstance(pag, dict) else None
+    if not isinstance(items, list) or not isinstance(total, int):
+        got = list(obj)[:8] if isinstance(obj, dict) else type(obj).__name__
+        raise ParseError(f"unexpected shape: {got}")
+    if total >= RESULT_CAP:
+        raise ParseError(f"totalResults {total} at the {RESULT_CAP} cap: split the query")
+    # The API routinely returns 1-2 offers fewer than it reports (seen daily in December 2026).
+    if len(items) < total - max(5, total // 20):
+        raise ParseError(f"got {len(items)} of {total} offers: page size reduced?")
+    return items, total
 
 
 # --------------------------------------------------------------------------- parsing
 
 
-def _req(obj: Any, key: str, path: str) -> Any:
-    if not isinstance(obj, dict) or key not in obj or obj[key] is None:
-        raise ParseError(f"missing required field {path}.{key}")
-    return obj[key]
-
-
 def _iata(obj: Any, path: str) -> str:
-    code = _req(obj, "airportCode", path)
-    if not isinstance(code, str) or not _IATA.match(code):
-        raise ParseError(f"bad IATA code at {path}.airportCode: {code!r}")
-    return code
+    return as_iata(req(obj, "airportCode", path), f"{path}.airportCode")
 
 
 def _date(obj: Any, path: str) -> date:
-    value = _req(obj, "date", path)
+    value = req(obj, "date", path)
     if not isinstance(value, str) or not _DATE.match(value):
         raise ParseError(f"bad date at {path}.date: {value!r}")
     try:
@@ -179,16 +178,17 @@ def parse_price(value: Any, path: str) -> Decimal:
 
 def parse(data: Any, observed_at: datetime) -> list[FlightOffer]:
     """Map one raw bundle to FlightOffers. Raise ParseError on unexpected shape."""
-    if not isinstance(data, dict) or data.get("bundle_version") != BUNDLE_VERSION \
-            or data.get("operator") != OPERATOR:
-        got = list(data)[:8] if isinstance(data, dict) else type(data).__name__
-        raise ParseError(f"not a tui bundle v{BUNDLE_VERSION} (got {got})")
+    check_bundle(data, OPERATOR, BUNDLE_VERSION)
     passengers = data.get("passengers")
     if not isinstance(passengers, int) or passengers < 1:
         raise ParseError(f"bad passengers {passengers!r}")
-    pages = _req(data, "pages", "$")
+    pages = req(data, "pages", "$")
     if not isinstance(pages, list) or not pages:
         raise ParseError("$.pages: expected a non-empty list")
+    failed = [p for p in pages if isinstance(p, dict) and "error" in p]
+    if len(failed) == len(pages) or len(failed) >= MAX_SHAPE_ERRORS:
+        raise ParseError(f"{len(failed)} of {len(pages)} origins failed, first "
+                         f"{failed[0].get('origin')}: {failed[0]['error']}")
 
     offers: list[FlightOffer] = []
     open_jaw = 0
@@ -197,8 +197,9 @@ def parse(data: Any, observed_at: datetime) -> list[FlightOffer]:
         if not isinstance(page, dict):
             raise ParseError(f"{ppath}: expected an object")
         if "error" in page:
-            raise ParseError(f"{ppath} ({page.get('origin')}): {page['error']}")
-        items = _req(page, "offers", ppath)
+            log.warning("tui %s skipped: %s", page.get("origin"), page["error"])
+            continue
+        items = req(page, "offers", ppath)
         if not isinstance(items, list):
             raise ParseError(f"{ppath}.offers: expected a list")
         for oi, o in enumerate(items):
@@ -221,19 +222,19 @@ def _offer(o: Any, path: str, observed_at: datetime, passengers: int) -> FlightO
     """One offer -> FlightOffer; None for an open-jaw itinerary (skipped, counted by caller)."""
     if not isinstance(o, dict):
         raise ParseError(f"{path}: expected an object")
-    price_obj = _req(o, "price", path)
+    price_obj = req(o, "price", path)
     if price_obj.get("currency") != "zł":
         raise ParseError(f"{path}.price.currency: expected 'zł', got {price_obj.get('currency')!r}")
     adults = (o.get("participants") or {}).get("numberOfAdults")
     if adults is not None and adults != passengers:
         raise ParseError(f"{path}.participants: {adults} adults, crawl asked for {passengers}")
     op = f"{path}.departureFlight"
-    out_leg = _req(o, "departureFlight", path)
-    origin = _iata(_req(out_leg, "departure", op), f"{op}.departure")
-    dest = _iata(_req(out_leg, "arrival", op), f"{op}.arrival")
-    out_date = _date(_req(out_leg, "departure", op), f"{op}.departure")
+    out_leg = req(o, "departureFlight", path)
+    origin = _iata(req(out_leg, "departure", op), f"{op}.departure")
+    dest = _iata(req(out_leg, "arrival", op), f"{op}.arrival")
+    out_date = _date(req(out_leg, "departure", op), f"{op}.departure")
     out_no = _flight_no(out_leg, op)
-    price = parse_price(_req(price_obj, "discountPerPersonPrice", f"{path}.price"),
+    price = parse_price(req(price_obj, "discountPerPersonPrice", f"{path}.price"),
                         f"{path}.price.discountPerPersonPrice")
 
     ret_leg = o.get("returnFlight")
@@ -242,11 +243,11 @@ def _offer(o: Any, path: str, observed_at: datetime, passengers: int) -> FlightO
                            outbound_date=out_date, return_date=None, price_pln=price,
                            observed_at=observed_at, flight_no=out_no, offer_url=_checkout_url(o))
     rp = f"{path}.returnFlight"
-    ret_from = _iata(_req(ret_leg, "departure", rp), f"{rp}.departure")
-    ret_to = _iata(_req(ret_leg, "arrival", rp), f"{rp}.arrival")
+    ret_from = _iata(req(ret_leg, "departure", rp), f"{rp}.departure")
+    ret_to = _iata(req(ret_leg, "arrival", rp), f"{rp}.arrival")
     if ret_from != dest or ret_to != origin:
         return None  # open-jaw: doesn't fit one origin/destination segment
-    ret_date = _date(_req(ret_leg, "departure", rp), f"{rp}.departure")
+    ret_date = _date(req(ret_leg, "departure", rp), f"{rp}.departure")
     if ret_date < out_date:
         raise ParseError(f"{path}: return {ret_date} before outbound {out_date}")
     ret_no = _flight_no(ret_leg, rp)
