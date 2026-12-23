@@ -30,7 +30,7 @@ sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 from export_deals import origin_name, route_slug, slugify
-from extra_pages import render_same_flight
+from extra_pages import WAIT_CURVE, WAIT_OUTCOMES, render_same_flight, render_wait
 from og_image import route_image
 from page_base import (
     MONTHS,
@@ -357,7 +357,9 @@ def group_routes(rows: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
     return dict(routes)
 
 
-def build(out: Path, rows: list[dict[str, Any]], payload: dict[str, Any], as_of: date) -> int:
+def build(out: Path, rows: list[dict[str, Any]], payload: dict[str, Any], as_of: date,
+          wait: tuple[list[dict[str, Any]], list[dict[str, Any]]]) -> int:
+    """`wait`: rows of WAIT_OUTCOMES and WAIT_CURVE (extra_pages)."""
     routes = group_routes(rows)
     dirs = {name: out / name for name in ("trasy", "loty-z", "loty-do")}
     for d in dirs.values():
@@ -383,7 +385,10 @@ def build(out: Path, rows: list[dict[str, Any]], payload: dict[str, Any], as_of:
     for dslug, rs in by_dest.items():
         (dirs["loty-do"] / f"{dslug}.html").write_text(render_dest_hub(dslug, rs, as_of), encoding="utf-8")
         paths.append(f"/loty-do/{dslug}")
-    for path, html in {"/ten-sam-lot": render_same_flight(rows, as_of)}.items():
+    for path, html in {
+        "/ten-sam-lot": render_same_flight(rows, as_of),
+        "/kupic-czy-czekac": render_wait(*wait, as_of),
+    }.items():
         (out / f"{path[1:]}.html").write_text(html, encoding="utf-8")
         paths.append(path)
     (out / "feed.xml").write_text(render_feed(payload), encoding="utf-8")
@@ -408,7 +413,9 @@ def main(argv: list[str] | None = None) -> int:
     as_of = date.fromisoformat(payload["as_of"])
     with store.connect(url) as conn, conn.cursor(row_factory=dict_row) as cur:
         rows = cur.execute(_FLIGHTS, {"as_of": as_of}).fetchall()
-    n = build(args.out, rows, payload, as_of)
+        wait = (cur.execute(WAIT_OUTCOMES, {"as_of": as_of}).fetchall(),
+                cur.execute(WAIT_CURVE, {"as_of": as_of}).fetchall())
+    n = build(args.out, rows, payload, as_of, wait)
     log.info("wrote %d route pages, feed (%d deals) and sitemap as of %s",
              n, len(payload.get("deals", [])), as_of)
     return 0

@@ -6,6 +6,7 @@ import statistics
 from collections.abc import Iterable
 from datetime import date
 from html import escape
+from itertools import pairwise
 from typing import Any
 
 from export_deals import origin_name, route_slug, same_flight
@@ -142,3 +143,167 @@ def render_same_flight(rows: list[dict[str, Any]], as_of: date) -> str:
     desc = (f"{plural(len(flights), 'lot czarterowy', 'loty czarterowe', 'lotów czarterowych')} w kilku biurach naraz: ten sam samolot, "
             "różne ceny. Porównanie r.pl, Itaka, TUI, Exim Tours i Anex Tour z bagażem.")
     return page(title, desc, f"{SITE_URL}/ten-sam-lot", body, LIST_JS)
+
+
+# ---------- buy now or wait: flights that have already left, followed to their last days on sale ----------
+
+# Only flights whose operator was crawled on each of the last three days before departure: a gap in
+# our data must not look like a sold-out flight (Itaka, November 2026).
+_DEPARTED = """
+with crawled as materialized (
+    select distinct f.operator, s.snapshot_date from price_snapshots s join flights f using (flight_key)
+    where s.snapshot_date >= %(as_of)s - 63
+),
+departed as materialized (
+    select e.flight_key, e.operator, e.outbound_date
+    from eligible_flights e
+    join crawled c on c.operator = e.operator
+                  and c.snapshot_date between e.outbound_date - 3 and e.outbound_date - 1
+    where e.outbound_date between %(as_of)s - 60 and %(as_of)s
+    group by e.flight_key, e.operator, e.outbound_date
+    having count(*) = 3
+),
+seen as materialized (
+    select d.*, d.outbound_date - s.snapshot_date as lead, s.price_last::float as price
+    from departed d
+    join price_snapshots s on s.flight_key = d.flight_key
+                          and s.snapshot_date between d.outbound_date - 28 and d.outbound_date - 1
+),
+followed as (  -- price about `weeks` before departure and the last price in the final three days
+    select operator, flight_key, outbound_date, weeks,
+           (array_agg(price order by lead desc) filter (where lead between lo and hi))[1] as p0,
+           (array_agg(price order by lead) filter (where lead <= 3))[1]                  as p1
+    from seen cross join (values (4, 22, 28), (2, 13, 15), (1, 6, 8)) w(weeks, lo, hi)
+    group by operator, flight_key, outbound_date, weeks
+)
+"""
+WAIT_OUTCOMES = _DEPARTED + """
+select operator, weeks, count(*) as n,
+       count(*) filter (where p1 <= p0 * (1 - discount_threshold))             as cheaper,
+       count(*) filter (where p1 > p0 * (1 - discount_threshold) and p1 <= p0) as similar,
+       count(*) filter (where p1 > p0)                                         as dearer,
+       count(*) filter (where p1 is null)                                      as gone,
+       min(outbound_date) as first_day, max(outbound_date) as last_day
+from followed cross join pipeline_params where p0 is not null
+group by operator, weeks order by operator, weeks desc
+"""
+WAIT_CURVE = _DEPARTED + """
+select s.operator, s.lead, count(*) as n,
+       percentile_cont(0.5) within group (order by s.price / f.p0) as ratio
+from seen s join followed f on f.flight_key = s.flight_key and f.weeks = 4 and f.p0 is not null
+group by s.operator, s.lead order by s.operator, s.lead desc
+"""
+MIN_FOLLOWED = 30  # fewer flights say nothing about the next one
+OUTCOMES = [("cheaper", "staniał o co najmniej 15%"), ("similar", "bez zmian albo mniej niż 15% taniej"),
+            ("dearer", "podrożał"), ("gone", "zniknął z oferty")]
+WEEKS = {4: "4 tygodnie", 2: "2 tygodnie", 1: "tydzień"}
+
+
+def shares(o: dict[str, Any]) -> dict[str, int]:
+    """Whole percentages that add up to 100 (largest remainder)."""
+    exact = {k: 100 * o[k] / o["n"] for k, _ in OUTCOMES}
+    out = {k: int(v) for k, v in exact.items()}
+    for k in sorted(exact, key=lambda k: out[k] - exact[k])[:100 - sum(out.values())]:
+        out[k] += 1
+    return out
+
+
+def _outcome_bar(o: dict[str, Any]) -> str:
+    x, parts = 0, []
+    for key, label in OUTCOMES:
+        pct = shares(o)[key]
+        if pct:
+            parts.append(f'<rect class="o-{key}" x="{x}%" width="{pct}%" height="28"><title>{label}: {pct}%</title></rect>')
+            if pct >= 8:
+                parts.append(f'<text class="o-{key}" x="{x + pct / 2}%" y="19" text-anchor="middle">{pct}%</text>')
+        x += pct
+    return f'<svg class="outcome" width="100%" height="28" aria-hidden="true">{"".join(parts)}</svg>'
+
+
+def _curve(points: list[dict[str, Any]]) -> str:
+    """Median price against the price four weeks before departure, one line per operator. Percent
+    coordinates instead of a viewBox keep the text size on phones; short labels sit outside the plot."""
+    lines = {op: {p["lead"]: p["ratio"] for p in points if p["operator"] == op and p["n"] >= MIN_FOLLOWED}
+             for op in dict.fromkeys(p["operator"] for p in points)}
+    lines = {op: r for op, r in lines.items() if 1 in r and len(r) >= 20}
+    if not lines:
+        return ""
+    values = [v for r in lines.values() for v in r.values()]
+    lo, hi, height = min(0.4, int(min(values) * 10) / 10), max(1.0, max(values)), 220
+    x = lambda lead: f"{(28 - lead) / 27 * 100:.2f}%"
+    y = lambda v: round(10 + (hi - v) / (hi - lo) * (height - 20), 1)
+    grid = "".join(f'<line class="grid" x1="0" x2="100%" y1="{y(t / 10)}" y2="{y(t / 10)}"/>'
+                   f'<text class="tick" x="-8" y="{y(t / 10) + 4}" text-anchor="end">{t * 10}%</text>'
+                   for t in range(2, 13, 2) if lo <= t / 10 <= hi)
+    days = "".join(f'<text class="tick" x="{x(lead)}" y="{height + 16}" text-anchor="{a}">{t}</text>'
+                   for lead, t, a in ((28, "28 dni przed", "start"), (14, "14", "middle"), (7, "7", "middle"), (1, "1", "end")))
+    drawn, label_y = "", 0.0
+    for op, r in sorted(lines.items(), key=lambda kv: -kv[1][1]):  # top line first, labels 16 px apart
+        leads = sorted(r, reverse=True)
+        drawn += "".join(f'<line class="s-{op}" x1="{x(a)}" y1="{y(r[a])}" x2="{x(b)}" y2="{y(r[b])}"/>'
+                         for a, b in pairwise(leads) if a - b <= 2)
+        label_y = max(y(r[1]) + 4, label_y + 16)
+        drawn += f'<circle class="s-{op}" cx="100%" cy="{y(r[1])}" r="4"/><text class="name" x="100%" dx="10" y="{label_y}">{op_name(op)} {r[1]:.0%}</text>'
+    hits = "".join(
+        f'<rect class="hit" x="{(28 - lead - 0.5) / 27 * 100:.2f}%" width="{100 / 27:.2f}%" height="{height}"><title>'
+        f'{plural(lead, "dzień", "dni", "dni")} przed wylotem: '
+        + ", ".join(f"{op_name(op)} {r[lead]:.0%}" for op, r in lines.items() if lead in r) + "</title></rect>"
+        for lead in range(28, 0, -1))
+    rows = "".join(f"<tr><td>{lead}</td>" + "".join(f"<td>{f'{r[lead]:.0%}' if lead in r else '–'}</td>" for r in lines.values()) + "</tr>"
+                   for lead in (28, 21, 14, 10, 7, 5, 3, 1))
+    legend = "".join(f'<span><svg width="18" height="10" aria-hidden="true"><line class="s-{op}" x1="0" x2="18" y1="5" y2="5"/></svg> {op_name(op)}</span>'
+                     for op in lines)
+    return f"""    <section>
+      <h2>Kiedy cena zaczyna spadać</h2>
+      <p>Cena 28 dni przed wylotem to 100%. Linia pokazuje lot ze środka stawki: połowa lotów była tańsza, połowa droższa.
+        Liczymy tylko loty, które danego dnia były jeszcze w sprzedaży.</p>
+      <figure class="wait-chart"><figcaption>{legend}</figcaption>
+        <div class="plot"><svg width="100%" height="{height + 22}" role="img" aria-label="Wykres ceny w ostatnich 28 dniach przed wylotem; liczby w tabeli poniżej">{grid}{days}{drawn}{hits}</svg></div></figure>
+      <details class="more"><summary>Te same liczby w tabeli</summary><div class="table-wrap"><table class="archive-table">
+        <thead><tr><th scope="col">Dni do wylotu</th>{"".join(f'<th scope="col">{op_name(op)}</th>' for op in lines)}</tr></thead><tbody>{rows}</tbody></table></div></details>
+    </section>
+"""
+
+
+def render_wait(outcomes: list[dict[str, Any]], curve: list[dict[str, Any]], as_of: date) -> str:
+    enough = [o for o in outcomes if o["n"] >= MIN_FOLLOWED]
+    path, title = "/kupic-czy-czekac", "Kupić teraz czy poczekać?"
+    if not enough:
+        content = "    <p>Mamy jeszcze za mało lotów, które obserwowaliśmy aż do wylotu. Wróć za kilka tygodni.</p>\n"
+    else:
+        key = "".join(f'<span><i class="o-{k}"></i> {label}</span>' for k, label in OUTCOMES)
+        content = (_curve(curve) + "    <section>\n      <h2>Co stało się z lotami</h2>\n"
+                   f'      <p class="outcome-key">{key}</p>\n    </section>\n')
+        for weeks, words in WEEKS.items():
+            rows = [o for o in outcomes if o["weeks"] == weeks]
+            if not any(o["n"] >= MIN_FOLLOWED for o in rows):
+                continue
+            content += f'    <section>\n      <h3 class="weeks">Do wylotu zostało: {words}</h3>\n      <ul class="outcomes">\n'
+            for o in rows:
+                name, p = escape(op_name(o["operator"])), shares(o)
+                if o["n"] < MIN_FOLLOWED:
+                    content += f"        <li><h4>{name}</h4><p class=\"meta\">Za mało lotów, żeby coś powiedzieć ({o['n']}).</p></li>\n"
+                    continue
+                content += (f"        <li><h4>{name} <small>{plural(o['n'], 'lot', 'loty', 'lotów')}</small></h4>{_outcome_bar(o)}"
+                            f"<p>Na 100 takich lotów {p['cheaper']} staniało przed wylotem o co najmniej 15%, {p['similar']} staniało mniej albo wcale, "
+                            f"{p['dearer']} podrożało, a {p['gone']} zniknęło z oferty.</p></li>\n")
+            content += "      </ul>\n    </section>\n"
+    span = (f"Odloty od {day(min(o['first_day'] for o in outcomes))} do {day(max(o['last_day'] for o in outcomes))}. " if outcomes else "")
+    body = f"""  <main class="route">
+{breadcrumbs([("Czarterowe okazje", "/"), (title, path)])}    <h1>{title}</h1>
+    <p class="lede">Śledzimy ceny lotów aż do dnia wylotu. Tu widać, co stało się z lotami, które już odleciały: ile z nich
+      w ostatnich dniach staniało, a ile zniknęło, zanim ktoś zdążył kupić taniej.</p>
+{content}    <section>
+      <h2>Jak to czytać</h2>
+      <ul class="notes">
+        <li>To opis tego, co było, a nie prognoza. {span}Święta, ferie i lato mogą wyglądać inaczej.</li>
+        <li>„Zniknął” znaczy, że w ostatnich trzech dniach przed wylotem nie było go już w ofercie: bilety się skończyły albo biuro je wycofało.</li>
+        <li>Jeśli musisz lecieć w konkretnym terminie, liczy się dla Ciebie to, ile lotów zniknęło. Jeśli możesz zmienić termin albo kierunek, liczy się to, ile staniało.</li>
+        <li>Pomijamy dni, w których nie udało nam się sprawdzić cen, żeby brak danych nie udawał braku miejsc.</li>
+      </ul>
+    </section>
+  </main>
+"""
+    return page(f"{title} Ceny czarterów przed wylotem | Czarterowe okazje",
+                "Co dzieje się z cenami lotów czarterowych w ostatnich tygodniach przed wylotem: ile lotów tanieje, a ile znika. "
+                f"Dane własne, stan na {day(as_of)}.", f"{SITE_URL}{path}", body)

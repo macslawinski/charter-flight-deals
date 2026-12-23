@@ -87,7 +87,7 @@ def page(title: str, description: str, canonical: str, body: str, scripts: str =
 <body>
   <div class="topbar">
     <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>Czarterowe okazje</a>
-    <nav class="topnav" aria-label="Sekcje"><a href="/">Okazje</a><a href="/ten-sam-lot">Ten sam lot taniej</a><a href="/trasy/">Trasy</a></nav>
+    <nav class="topnav" aria-label="Sekcje"><a href="/">Okazje</a><a href="/ten-sam-lot">Ten sam lot taniej</a><a href="/kupic-czy-czekac">Kupić czy czekać</a><a href="/trasy/">Trasy</a></nav>
   </div>
 {body}
   <footer class="foot">

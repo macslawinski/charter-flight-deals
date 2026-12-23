@@ -352,7 +352,7 @@ function afterDeal(deal, stats) {
   return el("p", { class: "market" }, el("b", {}, "Ile masz czasu? "),
     `Sprawdziliśmy ${plural(s.n, "okazję", "okazje", "okazji")} ${operatorInfo(deal.operator).name} z ostatnich 60 dni. Po 3 dniach ` +
     `${share(s.gone, s.n)} zniknęło z oferty, ${share(s.dearer, s.n)} zdrożało, ${share(s.same, s.n)} kosztowało tyle samo, ` +
-    `a ${share(s.cheaper, s.n)} jeszcze staniało.`);
+    `a ${share(s.cheaper, s.n)} jeszcze staniało. `, el("a", { href: "/kupic-czy-czekac" }, "Kupić teraz czy poczekać?"));
 }
 
 const leave = (deal) => (deal.leave_days == null ? "" : `, ${days(deal.leave_days)} urlopu`);
