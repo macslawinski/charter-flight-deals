@@ -118,7 +118,8 @@ def test_same_flight_at_other_operator_is_listed_in_also(db):  # noqa: F811
 
     payload = export_deals.build_payload(db, datetime(2027, 1, 15, 12, tzinfo=UTC))
     [d] = [d for d in payload["deals"] if d["flight_key"] == keys[0]]
-    assert d["also"] == [{"operator": "test2", "price": 1199.0, "offer_url": None, "is_deal": False}]
+    assert d["also"] == [{"operator": "test2", "price": 1199.0, "offer_url": None, "is_deal": False,
+                          "bag_fee": None}]
 
 
 def test_both_operators_flag_same_flight_one_card_cheapest_kept(db):  # noqa: F811
@@ -147,7 +148,8 @@ def test_both_operators_flag_same_flight_one_card_cheapest_kept(db):  # noqa: F8
     payload = export_deals.build_payload(db, datetime(2027, 1, 15, 12, tzinfo=UTC))
     cards = [d for d in payload["deals"] if d["flight_key"] in (keys[0], "test2|a")]
     assert [d["flight_key"] for d in cards] == ["test2|a"]
-    assert cards[0]["also"] == [{"operator": "test", "price": 1249.0, "offer_url": None, "is_deal": True}]
+    assert cards[0]["also"] == [{"operator": "test", "price": 1249.0, "offer_url": None, "is_deal": True,
+                                 "bag_fee": None}]
 
 
 def test_same_flight_normalizes_spelling():
@@ -179,6 +181,14 @@ def test_one_per_flight_tie_prefers_direct_link_then_flight_key():
     assert [d["flight_key"] for d in export_deals.one_per_flight(tied[::-1])] == ["r_pl|x"]
     linked = [{**tied[1]}, {**tied[0], "offer_url": "https://www.tui.pl/x"}]
     assert [d["flight_key"] for d in export_deals.one_per_flight(linked)] == ["tui|x"]
+
+
+def test_one_per_flight_compares_prices_with_a_checked_bag():
+    base = {"origin_iata": "WAW", "dest_iata": "LPA", "outbound_date": "2026-12-15",
+            "return_date": "2026-12-22", "flight_no": "ENT7557/ENT7558"}
+    cards = [{**base, "flight_key": "tui|x", "current_price": 1000.0, "bag_fee": 140},
+             {**base, "flight_key": "r_pl|x", "current_price": 1099.0, "bag_fee": 0}]
+    assert [d["flight_key"] for d in export_deals.one_per_flight(cards)] == ["r_pl|x"]
 
 
 def test_archive_lists_yesterdays_deal_with_what_happened_next(db):  # noqa: F811

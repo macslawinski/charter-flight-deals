@@ -65,7 +65,7 @@ a:focus-visible, select:focus-visible, main:focus-visible {
   font-weight: 700; text-decoration: none; color: var(--primary);
 }
 .topbar a:hover { text-decoration: underline; }
-.topnav { display: flex; gap: 1.25rem; }
+.topnav { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
 .brand {
   display: flex; align-items: center; gap: 0.6rem; margin: 0;
   font: 700 var(--step-1)/1 var(--font); color: var(--primary); letter-spacing: -0.01em;
@@ -243,6 +243,7 @@ h1 {
 }
 .strip-price .now { font: 700 var(--step-3)/1 var(--font); color: var(--below); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .strip-price .per { font-size: var(--step--1); color: var(--ink-soft); }
+.strip-price .bag { max-width: 15rem; font-size: var(--step--1); color: var(--ink-soft); }
 .strip-price .meta { display: flex; gap: 0.5rem; align-items: center; justify-content: end; flex-wrap: wrap; }
 .strip-price .off {
   padding: 0.15rem 0.55rem; border-radius: var(--radius);
@@ -382,6 +383,26 @@ h1 {
 .archive-table .up { color: var(--below); font-weight: 700; }
 #archive-more { margin-top: 1rem; }
 
+/* ---------- lists across operators and routes (scripts/extra_pages.py) ---------- */
+.route .toolbar { margin-top: 1.5rem; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+.route .lede { margin-top: 0.75rem; }
+.offers { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 0.75rem; }
+.offer {
+  display: grid; grid-template-columns: 1fr auto; gap: 1rem; padding: 1rem 1.25rem;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+}
+.offer h3 { margin: 0; font: 700 var(--step-1)/1.25 var(--font); }
+.offer .when { margin: 0.2rem 0 0.5rem; color: var(--ink-soft); }
+.offer small { font-size: var(--step--1); color: var(--ink-soft); font-weight: 400; }
+.fares { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.25rem 1.75rem; font-variant-numeric: tabular-nums; }
+.fares .best b { color: var(--below); }
+.offer .gap { display: grid; align-content: center; justify-items: end; margin: 0; }
+.offer .gap b { font: 700 var(--step-2)/1.1 var(--font); color: var(--below); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 640px) {
+  .offer { grid-template-columns: 1fr; gap: 0.5rem; }
+  .offer .gap { display: flex; align-items: baseline; gap: 0.5rem; }
+}
+
 /* ---------- route pages (scripts/build_pages.py) ---------- */
 a.brand { text-decoration: none; }
 .crumbs { font-size: var(--step--1); color: var(--ink-soft); margin-bottom: 1rem; }
@@ -430,7 +451,7 @@ button.cal-day:focus-visible { outline: 3px solid var(--accent); outline-offset:
 /* ---------- small screens ---------- */
 @media (max-width: 640px) {
   .topbar { margin-bottom: 1.25rem; flex-wrap: wrap; gap: 0 1rem; }
-  .topnav { gap: 0.75rem; font-size: var(--step--1); white-space: nowrap; }
+  .topnav { gap: 0 1rem; font-size: var(--step--1); white-space: nowrap; }
   .brand { font-size: var(--step-0); }
   h1 { font-size: var(--step-2); }
   .rule { font-size: var(--step-0); }

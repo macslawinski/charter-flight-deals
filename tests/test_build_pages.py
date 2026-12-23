@@ -20,7 +20,7 @@ def row(out: date, price: str, op: str = "r_pl", deal: bool = False, url: str | 
         dest: str = "HRG", name: str = "Hurghada") -> dict:
     ret = date.fromordinal(out.toordinal() + 7)
     return {"origin_iata": "KTW", "dest_iata": dest, "dest_name": name, "dest_country": "Egipt",
-            "operator": op, "outbound_date": out, "return_date": ret, "stay_days": 7,
+            "zone": "medium", "flight_key": f"{op}|KTW|{dest}|{out}", "operator": op, "outbound_date": out, "return_date": ret, "stay_days": 7,
             "price": Decimal(price), "offer_url": url, "flight_no": "ENT1/ENT2", "is_deal": deal}
 
 
@@ -84,7 +84,8 @@ def test_build_writes_pages_index_feed_sitemap(tmp_path):
     assert item.findtext("title") == "Katowice – Hurghada za 999 zł (−20%)"
     assert item.findtext("link", "").endswith("#lot-r_pl_KTW_HRG_2027-01-10_2027-01-17_ENT1_ENT2")
     sitemap = ET.parse(tmp_path / "sitemap.xml").getroot()
-    assert len(list(sitemap)) == 7  # home, index, 2 routes, 1 origin hub, 2 destination hubs
+    assert len(list(sitemap)) == 8  # home, index, 2 routes, 1 origin hub, 2 destination hubs, same flight
+    assert (tmp_path / "ten-sam-lot.html").exists()
     hub = (tmp_path / "loty-z" / "katowice.html").read_text(encoding="utf-8")
     assert "<h1>Loty czarterowe z Katowic</h1>" in hub and "2 kierunki" in hub
     assert (tmp_path / "loty-do" / "szarm-el-szejk-ssh.html").exists()

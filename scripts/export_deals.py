@@ -30,6 +30,7 @@ from leave_days import leave_days
 
 from ingest import store
 from ingest.airports import POLISH_AIRPORTS
+from ingest.baggage import bag_fee
 from ingest.config import load_settings
 
 DEFAULT_OUT = REPO_ROOT / "web" / "public" / "deals.json"
@@ -54,7 +55,7 @@ def route_slug(origin_iata: str, dest_name: str, dest_iata: str) -> str:
 
 _DEALS = """
 select d.as_of, d.flight_key, f.operator, f.origin_iata, f.dest_iata,
-       dest.name as dest_name, dest.country as dest_country,
+       dest.name as dest_name, dest.country as dest_country, dest.zone,
        f.outbound_date, f.return_date, f.stay_days, f.flight_no, f.offer_url,
        d.current_price, d.baseline_avg, d.baseline_median, d.baseline_used, d.threshold_price,
        d.discount_pct, d.baseline_flights, d.baseline_obs, d.window_start, d.window_end,
@@ -199,10 +200,10 @@ def _flight_id(d: dict[str, Any]) -> str:
 
 def one_per_flight(deals: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """When several operators flag the same flight keep the cheapest card (its also-list names
-    the others). A price tie goes to the card with a direct flight link, then to the lowest
+    the others), checked bag included. A price tie goes to the card with a direct flight link, then to the lowest
     flight_key, so the choice doesn't depend on export order. Order is otherwise preserved."""
     def rank(d: dict[str, Any]) -> tuple[Any, ...]:
-        return (d["current_price"], not d.get("offer_url"), d["flight_key"])
+        return (d["current_price"] + (d.get("bag_fee") or 0), not d.get("offer_url"), d["flight_key"])
 
     best: dict[str, dict[str, Any]] = {}
     for d in deals:
@@ -404,7 +405,12 @@ def build_payload(conn: psycopg.Connection[Any], generated_at: datetime) -> dict
             date.fromisoformat(d["outbound_date"]), date.fromisoformat(d["return_date"]))
         d["market"] = _market(market.get(d["flight_key"]))
         d["history"] = history.get(d["flight_key"], [])
-        d["also"] = sorted(also.get(d["flight_key"], []), key=lambda o: (o["price"], o["operator"]))
+        zone = d.pop("zone")
+        d["bag_fee"] = bag_fee(d["operator"], zone)
+        for o in also.get(d["flight_key"], []):
+            o["bag_fee"] = bag_fee(o["operator"], zone)
+        d["also"] = sorted(also.get(d["flight_key"], []),
+                           key=lambda o: (o["price"] + (o["bag_fee"] or 0), o["operator"]))
         d["route_slug"] = route_slug(d["origin_iata"], d["dest_name"], d["dest_iata"])
     deals = one_per_flight(deals)
     for a in archive:

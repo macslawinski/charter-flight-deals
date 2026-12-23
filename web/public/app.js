@@ -1,6 +1,8 @@
 // Czarterowe okazje: renders deals.json (scripts/export_deals.py). No framework, no build.
 // All data goes into the DOM via textContent, never innerHTML.
 
+import { d, dayMonth, days, el, money, num, pct, plural, recall, remember } from "./lib.js";
+
 const CONFIG = {
   donateUrl: null,          // e.g. "https://buycoffee.to/<name>"; the link stays hidden while null
   // Per operator (deal.operator): display name, booking page, and when its data counts as stale
@@ -16,33 +18,13 @@ const CONFIG = {
 };
 const operatorInfo = (code) => CONFIG.operators[code] ?? { name: code, url: null, staleAfterHours: 20 };
 
-// useGrouping "always": pl-PL skips the separator for 4-digit numbers by default (1249 vs 1 249).
-const zl = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 0, useGrouping: "always" });
-const pct = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 1 });
-const num = new Intl.NumberFormat("pl-PL", { useGrouping: "always" });
-const dayMonth = new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "short" });
 const fullDate = new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "short", year: "numeric" });
 const dateTime = new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 
 const $ = (sel) => document.querySelector(sel);
-const d = (iso) => new Date(`${iso}T00:00:00`);
-
-function el(tag, attrs = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (k === "class") node.className = v;
-    else if (k === "style") for (const [p, val] of Object.entries(v)) node.style.setProperty(p, val);
-    else node.setAttribute(k, v);
-  }
-  for (const c of children.flat(Infinity)) if (c != null) node.append(c);
-  return node;
-}
-
-const money = (v) => `${zl.format(v)}\u00a0zł`;
 // Link to this exact flight at the operator when the export has one (https only: it comes from their data).
 const offerUrl = (x) => (typeof x.offer_url === "string" && x.offer_url.startsWith("https://") ? x.offer_url : null);
 const cardId = (deal) => `lot-${deal.flight_key.replace(/[^A-Za-z0-9-]/g, "_")}`;
-const days = (n) => `${n} ${n === 1 ? "dzień" : "dni"}`;
 // Name of the baseline statistic (pipeline_params.baseline_stat); set once deals.json is loaded.
 const STAT_WORDS = {
   avg: { nom: "średnia", Nom: "Średnia", gen: "średniej", acc: "średnią", ins: "średnią" },
@@ -129,10 +111,6 @@ function trackRecord(stats) {
   return el("p", {}, `Sprawdzamy się: z ${num.format(s.n)} okazji z ostatnich 60 dni po trzech dniach ${share(s.gone, s.n)} zniknęło z oferty, ` +
     `${share(s.dearer, s.n)} zdrożało, a ${share(s.n - s.gone - s.dearer, s.n)} nadal kosztowało tyle samo lub mniej.`);
 }
-
-// Polish plural: plural(2, "lot", "loty", "lotów") -> "2 loty".
-const plural = (n, one, few, many) =>
-  `${num.format(n)} ${n === 1 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many}`;
 
 const dealsHeadline = (n, routes) =>
   `Dziś ${plural(n, "okazja", "okazje", "okazji")} na ${num.format(routes)} ${routes === 1 ? "trasie" : "trasach"}`;
@@ -322,6 +300,9 @@ function market(deal, params) {
 }
 
 // Same physical flight at other operators (same route, dates and flight number), cheapest fare each.
+// Prices are compared with a checked bag: TUI adds it to the listed price (ingest/baggage.py).
+const withBag = (x) => x.price + (x.bag_fee ?? 0);
+
 function also(deal) {
   const others = deal.also ?? [];
   if (!others.length) return null;
@@ -329,14 +310,16 @@ function also(deal) {
     const info = operatorInfo(o.operator);
     const href = offerUrl(o) ?? info.url;
     const name = href ? el("a", { href, rel: "noopener", target: "_blank" }, info.name) : info.name;
-    return [name, ` ${money(o.price)}${o.is_deal ? " (też okazja)" : ""}`];
+    return [name, ` ${money(withBag(o))}${o.is_deal ? " (też okazja)" : ""}`];
   };
-  const best = others[0].price < deal.current_price ? others[0] : null;  // sorted by price in export
+  const own = withBag({ price: deal.current_price, bag_fee: deal.bag_fee });
+  const best = withBag(others[0]) < own ? others[0] : null;  // sorted by the same total in the export
   const rest = best ? others.slice(1) : others;
   return el("p", { class: "also" },
     best ? el("b", {}, "Ten sam lot taniej: ", label(best), ". ") : null,
     rest.length ? [`${best ? "Sprzedaje go też" : "Ten sam lot sprzedaje też"}: `,
-                   rest.flatMap((o, i) => [i ? ", " : "", ...label(o)]), "."] : null);
+                   rest.flatMap((o, i) => [i ? ", " : "", ...label(o)]), "."] : null,
+    [deal, ...others].some((o) => o.bag_fee) ? ` Porównujemy ceny z bagażem rejestrowanym (tu: ${money(own)}).` : null);
 }
 
 // window_end is as_of - 1, so this counts days from as_of to departure.
@@ -413,6 +396,8 @@ function stripParts(deal, data) {
       el("span", { class: "meta" },
         el("span", { class: "per" }, deal.return_date ? "za osobę, w obie strony" : "za osobę"),
         el("span", { class: "off" }, `−${pct.format(deal.discount_pct)}%`)),
+      deal.bag_fee == null ? null : el("span", { class: "bag" }, deal.bag_fee
+        ? `+ ${money(deal.bag_fee)} za bagaż rejestrowany: ${op.name} dolicza go przy rezerwacji` : "bagaż rejestrowany w cenie"),
       href ? el("a", { class: "cta", href, rel: "noopener", target: "_blank" },
         direct ? `Ten lot na ${op.name}` : `Szukaj na ${op.name}`) : null,
       shareButton(deal))];
@@ -500,7 +485,7 @@ function savedFilters() {
   const q = Object.fromEntries([...new URLSearchParams(location.search)]
     .filter(([k]) => [...Object.values(FILTERS), LEAD, SORT].includes(k)));
   if (Object.keys(q).length) return q;
-  try { return JSON.parse(localStorage.getItem(STORE)) ?? {}; } catch { return {}; }
+  return recall(STORE, {});
 }
 
 function saveFilters() {
@@ -509,7 +494,7 @@ function saveFilters() {
   for (const k of [...Object.values(FILTERS), LEAD, SORT]) q.delete(k);
   for (const [k, v] of Object.entries(f)) q.set(k, v);
   history.replaceState(null, "", `${location.pathname}${String(q) && `?${q}`}`);
-  try { localStorage.setItem(STORE, JSON.stringify(f)); } catch { /* storage blocked: the address still works */ }
+  remember(STORE, f);
 }
 
 function matches(x) {

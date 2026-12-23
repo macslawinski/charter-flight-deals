@@ -13,7 +13,6 @@ from __future__ import annotations
 import argparse
 import json
 import logging
-import os
 import re
 import shutil
 import sys
@@ -31,31 +30,37 @@ sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 from export_deals import origin_name, route_slug, slugify
+from extra_pages import render_same_flight
 from og_image import route_image
+from page_base import (
+    MONTHS,
+    OPERATORS,
+    SITE_URL,
+    breadcrumbs,
+    day,
+    op_name,
+    page,
+    plural,
+    short,
+    short_link,
+    stay,
+    zl,
+)
 from PIL import Image
 
 from ingest import store
 from ingest.airports import POLISH_AIRPORTS
+from ingest.baggage import bag_fee
 from ingest.config import load_settings
 
 log = logging.getLogger("pages")
 
 DEFAULT_OUT = REPO_ROOT / "web" / "public"
-# Absolute URLs in sitemap and feed. shortcut: vercel.app default, set SITE_URL once a domain exists.
-SITE_URL = os.environ.get("SITE_URL", "https://charter-flight-deals.vercel.app").rstrip("/")
-OPERATORS = {"r_pl": "r.pl", "itaka": "Itaka", "tui": "TUI", "exim": "Exim Tours", "anex": "Anex Tour"}
-# shortcut: Itaka booking links are ~800 chars; skipping long ones keeps big route pages small.
-# Upgrade if Itaka offers a short per-flight URL.
-MAX_URL = 300
-MONTHS = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień",
-          "wrzesień", "październik", "listopad", "grudzień"]
-MONTHS_GEN = ["stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia",
-              "września", "października", "listopada", "grudnia"]
 
 # Every flight on sale today (latest snapshot) that passes the sensible-stay filter, same as deals.
 _FLIGHTS = """
 select e.origin_iata, e.dest_iata, coalesce(dest.name, e.dest_iata) as dest_name,
-       dest.country as dest_country, e.operator, e.outbound_date, e.return_date, e.stay_days,
+       dest.country as dest_country, dest.zone, e.flight_key, e.operator, e.outbound_date, e.return_date, e.stay_days,
        s.price_last as price, f.offer_url, f.flight_no,
        exists (select 1 from deals d where d.flight_key = e.flight_key and d.as_of = %(as_of)s)
            as is_deal
@@ -92,89 +97,6 @@ def summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
             "deals": sum(1 for r in rows if r["is_deal"]), "best_month": f"{MONTHS[m - 1]} {y}"}
 
 
-def breadcrumbs(items: list[tuple[str, str]]) -> str:
-    """Visible trail plus schema.org BreadcrumbList; `items` = (name, absolute path), last = this page."""
-    links = " › ".join(
-        f'<a href="{escape(path)}">{escape(name)}</a>' if i < len(items) - 1 else escape(name)
-        for i, (name, path) in enumerate(items))
-    ld = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
-        {"@type": "ListItem", "position": i + 1, "name": name, "item": f"{SITE_URL}{path}"}
-        for i, (name, path) in enumerate(items)]}
-    ld_json = json.dumps(ld, ensure_ascii=False).replace("</", "<\\/")
-    return (f'    <nav class="crumbs" aria-label="Ścieżka">{links}</nav>\n'
-            f'    <script type="application/ld+json">{ld_json}</script>\n')
-
-
-def op_name(code: str) -> str:
-    return OPERATORS.get(code) or code
-
-
-def plural(n: int, one: str, few: str, many: str) -> str:
-    """plural(2, "trasa", "trasy", "tras") -> "2 trasy"."""
-    word = one if n == 1 else few if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14 else many
-    return f"{n} {word}"
-
-
-def zl(v: float) -> str:
-    return f"{round(v):,}".replace(",", " ") + " zł"
-
-
-def day(d: date) -> str:
-    return f"{d.day} {MONTHS_GEN[d.month - 1]} {d.year}"
-
-
-def short(d: date) -> str:
-    return f"{d.day} {MONTHS_GEN[d.month - 1][:3]}"
-
-
-def stay(n: int | None) -> str:
-    return "" if n is None else f"{n} {'dzień' if n == 1 else 'dni'}"
-
-
-def page(title: str, description: str, canonical: str, body: str, scripts: str = "",
-         image: str = "/og.png") -> str:
-    return f"""<!doctype html>
-<html lang="pl">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{escape(title)}</title>
-  <meta name="description" content="{escape(description)}">
-  <link rel="canonical" href="{escape(canonical)}">
-  <meta property="og:type" content="website">
-  <meta property="og:locale" content="pl_PL">
-  <meta property="og:title" content="{escape(title)}">
-  <meta property="og:description" content="{escape(description)}">
-  <meta property="og:image" content="{SITE_URL}{image}">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="{escape(title)}">
-  <meta name="twitter:card" content="summary_large_image">
-  <link rel="alternate" type="application/rss+xml" title="Czarterowe okazje" href="/feed.xml">
-  <link rel="preconnect" href="https://fonts.bunny.net">
-  <link rel="stylesheet" href="https://fonts.bunny.net/css?family=atkinson-hyperlegible:400,700&display=swap">
-  <link rel="stylesheet" href="/styles.css">
-{scripts}  <script defer src="/_vercel/insights/script.js"></script>
-</head>
-<body>
-  <div class="topbar">
-    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>Czarterowe okazje</a>
-    <nav class="topnav" aria-label="Sekcje"><a href="/trasy/">Wszystkie trasy</a><a href="/#jak-liczymy">Jak liczymy</a></nav>
-  </div>
-{body}
-  <footer class="foot">
-    <p>Niezależny projekt, niezwiązany z biurami podróży. Ceny pochodzą z ich stron, są za osobę dorosłą w obie strony i mogą się zmienić. Przed zakupem sprawdź aktualną cenę u organizatora.</p>
-  </footer>
-</body>
-</html>
-"""
-
-
-def _link(r: dict[str, Any]) -> str | None:
-    url = r.get("offer_url")
-    return url if isinstance(url, str) and url.startswith("https://") and len(url) <= MAX_URL else None
-
-
 def render_route(slug: str, rows: list[dict[str, Any]], as_of: date,
                  related: str = "") -> str:
     """One route page. `rows`: today's flights on the route, any order; `related`: links HTML."""
@@ -198,12 +120,14 @@ def render_route(slug: str, rows: list[dict[str, Any]], as_of: date,
 
     def flight_row(r: dict[str, Any]) -> str:
         op = escape(op_name(r["operator"]))
-        link = _link(r)
+        link = short_link(r)
         op_cell = f'<a href="{escape(link)}" rel="noopener" target="_blank">{op}</a>' if link else op
         ret = f" – {short(r['return_date'])}" if r["return_date"] else ""
         badge = ' <span class="badge">okazja</span>' if r["is_deal"] else ""
+        fee = bag_fee(r["operator"], r["zone"])
+        bag = f"<small>+ {zl(fee)} za bagaż rejestrowany</small>" if fee else ""
         return (f"<tr><td>{short(r['outbound_date'])}{ret} {r['outbound_date'].year}<small>{stay(r['stay_days'])}</small></td>"
-                f"<td>{op_cell}</td><td>{zl(r['price'])}{badge}</td></tr>")
+                f"<td>{op_cell}</td><td>{zl(r['price'])}{badge}{bag}</td></tr>")
 
     months = "".join(
         f"<tr><td>{MONTHS[m - 1]} {y}</td><td>{zl(min(r['price'] for r in rs))}</td>"
@@ -215,7 +139,7 @@ def render_route(slug: str, rows: list[dict[str, Any]], as_of: date,
         f"{zl(r['price'])}</a></li>" for r in deals[:10])
     data = {"as_of": as_of.isoformat(), "ops": OPERATORS, "flights": [
         [r["outbound_date"].isoformat(), r["return_date"].isoformat() if r["return_date"] else None,
-         r["operator"], float(r["price"]), 1 if r["is_deal"] else 0, _link(r)] for r in rows]}
+         r["operator"], float(r["price"]), 1 if r["is_deal"] else 0, short_link(r)] for r in rows]}
     # "</" can't end the script element inside JSON
     data_json = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
 
@@ -252,7 +176,7 @@ def render_route(slug: str, rows: list[dict[str, Any]], as_of: date,
 {related}  </main>
   <script type="application/json" id="route-data">{data_json}</script>
 """
-    return page(title, desc, f"{SITE_URL}/trasy/{slug}", body, '  <script defer src="/route.js"></script>\n',
+    return page(title, desc, f"{SITE_URL}/trasy/{slug}", body, '  <script type="module" src="/route.js"></script>\n',
                 image=f"/trasy/og/{slug}.png")
 
 
@@ -459,6 +383,9 @@ def build(out: Path, rows: list[dict[str, Any]], payload: dict[str, Any], as_of:
     for dslug, rs in by_dest.items():
         (dirs["loty-do"] / f"{dslug}.html").write_text(render_dest_hub(dslug, rs, as_of), encoding="utf-8")
         paths.append(f"/loty-do/{dslug}")
+    for path, html in {"/ten-sam-lot": render_same_flight(rows, as_of)}.items():
+        (out / f"{path[1:]}.html").write_text(html, encoding="utf-8")
+        paths.append(path)
     (out / "feed.xml").write_text(render_feed(payload), encoding="utf-8")
     (out / "sitemap.xml").write_text(render_sitemap(paths, as_of), encoding="utf-8")
     (out / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\n",

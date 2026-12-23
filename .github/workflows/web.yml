@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["web/**", "scripts/export_deals.py", "scripts/build_pages.py", "ingest/airports.py", ".github/workflows/web.yml"]
+    paths: ["web/**", "scripts/**", "ingest/airports.py", "ingest/baggage.py", ".github/workflows/web.yml"]
 
 concurrency:
   group: web-deploy
