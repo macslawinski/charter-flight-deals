@@ -1,6 +1,7 @@
 """TUI charter JSON -> FlightOffer mapping on a saved real response (trimmed), plus crawl paging."""
 
 import copy
+import dataclasses
 import json
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -79,10 +80,12 @@ def test_unexpected_shape_fails_loudly(mutate, msg):
         tui.parse(b, NOW)
 
 
-def test_error_page_fails_parse():
+def test_one_error_page_is_skipped_but_only_error_pages_fail():
     b = copy.deepcopy(SAMPLE)
     b["pages"].append({"origin": "WRO", "error": "totalResults 1500 at the 1500 cap"})
-    with pytest.raises(ParseError, match="WRO"):
+    assert len(tui.parse(b, NOW)) == 5
+    b["pages"] = b["pages"][-1:]
+    with pytest.raises(ParseError, match="1 of 1 origins failed, first WRO"):
         tui.parse(b, NOW)
 
 
@@ -133,12 +136,28 @@ def test_result_cap_is_an_error():
         tui.parse(bundle, NOW)
 
 
-def test_changed_shape_stops_crawl():
+def test_one_origin_with_changed_shape_keeps_the_others():
     client = FakeClient(sample_offers(), responses={"WAW": {"results": []}})
     bundle = tui.crawl(client, SOURCE, date(2026, 12, 2))
-    assert len(client.calls) == 1
+    assert bundle["truncated"] is True and bundle["fetch_error"].startswith("WAW: unexpected shape")
+    assert {o.origin_iata for o in tui.parse(bundle, NOW)} == {"KTW"}
+
+
+def test_changed_shape_everywhere_stops_crawl():
+    source = dataclasses.replace(SOURCE, payload={**SOURCE.payload, "origins": list("ABCDE")})
+    client = FakeClient({}, responses={o: {"results": []} for o in "ABCDE"})
+    bundle = tui.crawl(client, source, date(2026, 12, 2))
+    assert len(client.calls) == 3
     with pytest.raises(ParseError, match="unexpected shape"):
         tui.parse(bundle, NOW)
+
+
+@pytest.mark.parametrize(("total", "ok"), [(105, True), (106, False)])
+def test_fewer_offers_than_reported(total, ok):
+    # The API is routinely 1-2 short; far fewer means the page size was reduced.
+    client = FakeClient({"WAW": [{}] * 100}, total=total)
+    source = dataclasses.replace(SOURCE, payload={**SOURCE.payload, "origins": ["WAW"]})
+    assert tui.crawl(client, source, date(2026, 12, 2))["truncated"] is not ok
 
 
 @pytest.mark.parametrize("error", [
@@ -159,7 +178,7 @@ def test_request_cap_marks_truncation():
 
 
 def test_not_a_tui_bundle():
-    with pytest.raises(ParseError, match="not a tui bundle"):
+    with pytest.raises(ParseError, match="not a valid tui bundle"):
         tui.parse({"bundle_version": 1, "operator": "itaka", "pages": []}, NOW)
 
 

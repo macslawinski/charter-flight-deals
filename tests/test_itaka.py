@@ -110,7 +110,7 @@ def first(b: dict[str, Any]) -> dict[str, Any]:
     (lambda b: first(b)["returnFlight"]["departure"].update(dateIso="2026-11-01"), "before"),
     (lambda b: b["pages"].append({"page": 3, "error": "no flightsList line"}), "page 3"),
     (lambda b: b.update(passengers=2), "1-adult"),
-    (lambda b: b.update(bundle_version=99), "not an itaka bundle"),
+    (lambda b: b.update(bundle_version=99), "not a valid itaka bundle"),
 ])
 def test_unexpected_shape_fails_loudly(mutate, msg):
     b = copy.deepcopy(SAMPLE)

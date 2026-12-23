@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       market_only:
-        description: "Only refresh regular-airline reference prices (skip the r.pl and Itaka crawls)"
+        description: "Only refresh regular-airline reference prices (skip all crawls)"
         type: boolean
         default: false
       itaka:
-        description: "Also crawl Itaka, TUI and Exim (otherwise r.pl only)"
+        description: "All operators: also crawl Itaka, TUI and Exim (otherwise r.pl only). Renaming this input needs a matching change of dispatch_ingest in the database"
         type: boolean
         default: false
       sources:
@@ -29,7 +29,7 @@ jobs:
   rpl:
     if: ${{ inputs.sources == '' || contains(inputs.sources, 'r_pl') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45  # ~175 requests, ~21 min; keep under the retry's 55 min (migration 026)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -44,8 +44,8 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           RPL_COOKIE: ${{ secrets.RPL_COOKIE }}
       # Regular-airline reference prices (display-only), in this job to save a runner start-up.
-      # Segments are route + month, shared by both operators; Itaka-only deal segments are
-      # prioritized on the next run. Must not block the deploy: a failure only shows as a warning.
+      # Segments are route + month, shared by all operators; deal segments of an operator that
+      # finishes later are prioritized on the next run. A failure only shows as a warning.
       - run: python -m ingest.market
         if: ${{ !cancelled() && inputs.sources == '' }}
         continue-on-error: true
@@ -53,63 +53,41 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           TRAVELPAYOUTS_TOKEN: ${{ secrets.TRAVELPAYOUTS_TOKEN }}
 
-  # Second operator, independent of r.pl: continue-on-error so an Itaka failure doesn't block
-  # the deploy.
+  # The other operators: different sites, so they run in parallel. See crawl.yml.
   itaka:
     if: ${{ !inputs.market_only && (inputs.sources == '' && inputs.itaka || contains(inputs.sources, 'itaka')) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: pyproject.toml
-      - run: pip install -e .
-      - run: python -m ingest.run --source itaka
-        continue-on-error: true
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-
-  # Third operator, same schedule as Itaka (12 requests, ~2 min).
+    uses: ./.github/workflows/crawl.yml
+    with: { source: itaka, timeout: 30 }  # ~215 requests, ~15 min
+    secrets: inherit
   tui:
     if: ${{ !inputs.market_only && (inputs.sources == '' && inputs.itaka || contains(inputs.sources, 'tui')) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: pyproject.toml
-      - run: pip install -e .
-      - run: python -m ingest.run --source tui
-        continue-on-error: true
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-
-  # Fourth operator, same schedule (1 request, ~1 min).
+    uses: ./.github/workflows/crawl.yml
+    with: { source: tui }  # 12 requests, ~2 min
+    secrets: inherit
   exim:
     if: ${{ !inputs.market_only && (inputs.sources == '' && inputs.itaka || contains(inputs.sources, 'exim')) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: pyproject.toml
-      - run: pip install -e .
-      - run: python -m ingest.run --source exim
-        continue-on-error: true
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    uses: ./.github/workflows/crawl.yml
+    with: { source: exim }  # 1 request
+    secrets: inherit
 
   # Anex is not crawled here: its API answers 403 to GitHub's runners. It runs from the home
   # connection as a Home Assistant add-on (homeassistant-addon/), before the 00:17/16:17 crons.
+  # Alert (failed job = GitHub email): Anex data older than 30 h, or the add-on runs old code.
+  anex-health:
+    if: ${{ inputs.sources == '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e .
+      - run: python scripts/check_anex.py
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
 
   # Alert: fails 7 days before the pg_cron dispatch token expires; GitHub emails the token owner
   # (runs are dispatched with their token). Not in web's `needs`, so the deploy is unaffected.
@@ -128,10 +106,10 @@ jobs:
             exit 1
           fi
 
-  # Deploy once all crawls are done (Itaka/TUI/Exim may be skipped); not when r.pl failed.
-  # A retry without r.pl skips the rpl job, so it deploys too.
+  # Deploy once all crawls are done or skipped, also after a failed one: the other operators' prices
+  # are fresh, and the page says whose data is old.
   web:
     needs: [rpl, itaka, tui, exim]
-    if: ${{ !cancelled() && (needs.rpl.result == 'success' || needs.rpl.result == 'skipped' && inputs.sources != '') }}
+    if: ${{ !cancelled() }}
     uses: ./.github/workflows/web.yml
     secrets: inherit

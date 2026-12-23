@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["web/**", "scripts/export_deals.py", "scripts/build_pages.py", ".github/workflows/web.yml"]
+    paths: ["web/**", "scripts/export_deals.py", "scripts/build_pages.py", "ingest/airports.py", ".github/workflows/web.yml"]
 
 concurrency:
   group: web-deploy
@@ -36,6 +36,6 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
       - name: Deploy to Vercel
         working-directory: web
-        run: npx --yes vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN"
+        run: npx --yes vercel@69.8.0 deploy --prod --yes --token "$VERCEL_TOKEN"
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}

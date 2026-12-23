@@ -19,7 +19,7 @@ Which requests to send comes from the open metadata endpoints of the same webapi
 
 One run (the user's choice, 2026-12-02): outbound dates within ``horizon_days`` (60), grouped into
 5-day windows, and per window one request for ~7 and one for ~14 nights (+-2 days each way) when
-the return bitmap has a flight in that range. ~300 requests.
+the return bitmap has a flight in that range. ~165 requests in all (7 routes, December 2026).
 """
 
 from __future__ import annotations
@@ -32,11 +32,17 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-import httpx
-
 from ingest.config import SourceConfig
 from ingest.http_client import Fetcher
 from ingest.models import FlightOffer, ParseError
+from ingest.sources._common import (
+    FETCH_ERRORS,
+    MAX_SHAPE_ERRORS,
+    as_flight_no,
+    as_iata,
+    check_bundle,
+    make_bundle,
+)
 
 OPERATOR = "anex"
 BUNDLE_VERSION = 1
@@ -53,10 +59,9 @@ _LEG = re.compile(
     r'<span class="day-date">([^<]*)</span>.*?<div class="air-info">\s*([^<(]*)'
     r'.*?<span class="abbr">([^<]*)</span>.*?<span class="abbr">([^<]*)</span>', re.DOTALL)
 _PRICE = re.compile(r'data-cat-price="([^"]*)"[^>]*data-cat-currency="([^"]*)"')
-_IATA = re.compile(r"^[A-Z]{3}$")
-_FLIGHT_NO = re.compile(r"^[A-Z0-9]{2,3}\s?\d{1,4}[A-Z]?$")
 _CITY_ID = re.compile(r"^\d+\.\d+$")  # SAMO city id, e.g. "1885.6"
 PLN = "4"
+_SHAPE_ERRORS = (KeyError, TypeError, AttributeError, ValueError)  # ParseError is a ValueError
 
 log = logging.getLogger(__name__)
 
@@ -118,13 +123,15 @@ def extract_flights(text: str) -> list[str]:
 
 
 def crawl(client: Fetcher, source: SourceConfig, today: date) -> dict[str, Any]:
-    """Metadata, then one PRICES request per (route, 5-day window, stay); the raw bundle."""
-    p = source.payload
-    adults, horizon = int(p.get("adults", 1)), int(p.get("horizon_days", 60))
-    stays = [int(n) for n in p.get("stays", [7, 14])]
-    until = today + timedelta(days=horizon)
+    """Metadata, then one PRICES request per (route, 5-day window, stay); the raw bundle.
+
+    A route with an unexpected response is cut short and the run marked truncated, keeping the rest.
+    MAX_SHAPE_ERRORS of them, or bad origin/destination lists, set ``error``: ``parse`` fails.
+    """
+    adults = int(source.payload.get("adults", 1))
     requests: list[dict[str, Any]] = []
-    truncated, fetch_error, error = False, None, None
+    bad_routes: list[str] = []
+    fetch_error, error = None, None
     try:
         sources = _meta(client, source, "Sources", {"withCharter": "true", "withRegular": "false"},
                         "Tickets_SOURCES")
@@ -135,51 +142,49 @@ def crawl(client: Fetcher, source: SourceConfig, today: date) -> dict[str, Any]:
             targets = _meta(client, source, "Targets", {"source": s["id"], "withCharter": "true",
                             "withRegular": "false"}, "Tickets_TARGETS")
             for t in targets:
-                route = {"source": s["id"], "target": t["id"]}
-                q = {"freightBack": "true", "source": s["id"], "target": t["id"]}
-                outs = [d for d in bitmap_dates(_meta(client, source, "Checkins", q, "Tickets_CHECKINS"),
-                                                f"Checkins {route}") if today < d <= until]
-                if not outs:
-                    continue
-                backs = set(bitmap_dates(_meta(client, source, "Checkouts", q, "Tickets_CHECKOUTS"),
-                                         f"Checkouts {route}"))
-                for c in windows(outs):
-                    for n in stays:
-                        r = c + timedelta(days=n)
-                        if not any(r + timedelta(days=k) in backs for k in range(-DELTA, DELTA + 1)):
-                            continue
-                        text = client.fetch(source, None,
-                                            params=price_params(s["id"], t["id"], c, r, adults)).text
-                        requests.append({**route, "checkin": c.isoformat(), "checkout": r.isoformat(),
-                                         "flights": extract_flights(text)})
-    except (RuntimeError, httpx.HTTPError) as e:  # RequestCapReached, BlockedError, give-up
+                try:
+                    _crawl_route(client, source, s["id"], t["id"], today, adults, requests)
+                except _SHAPE_ERRORS as e:
+                    log.error("anex route %s -> %s: unexpected shape: %s", s["id"], t, e)
+                    bad_routes.append(f"{s['id']} -> {t}: {type(e).__name__}: {e}")
+                    if len(bad_routes) >= MAX_SHAPE_ERRORS:
+                        raise
+    except FETCH_ERRORS as e:
         log.error("anex crawl stopped: %s", e)
-        truncated, fetch_error = True, str(e)
-    except (ParseError, KeyError, TypeError, AttributeError, ValueError) as e:
+        fetch_error = str(e)
+    except _SHAPE_ERRORS as e:
         log.error("anex crawl: unexpected shape: %s", e)
         error = f"{type(e).__name__}: {e}"
     log.info("anex: %d price requests, %d itineraries", len(requests),
              sum(len(r["flights"]) for r in requests))
-    return {
-        "bundle_version": BUNDLE_VERSION,
-        "operator": OPERATOR,
-        "passengers": adults,
-        "fetched_for": today.isoformat(),
-        "truncated": truncated,
-        "fetch_error": fetch_error,
-        "error": error,
-        "requests": requests,
-    }
+    fetch_error = "; ".join([*bad_routes, *([fetch_error] if fetch_error else [])]) or None
+    return make_bundle(OPERATOR, BUNDLE_VERSION, adults, today, truncated=fetch_error is not None,
+                       fetch_error=fetch_error, error=error, requests=requests)
+
+
+def _crawl_route(client: Fetcher, source: SourceConfig, src: str, trg: str, today: date, adults: int,
+                 requests: list[dict[str, Any]]) -> None:
+    """Append one entry per PRICES request of this route to `requests`."""
+    until = today + timedelta(days=int(source.payload.get("horizon_days", 60)))
+    route = {"source": src, "target": trg}
+    q = {"freightBack": "true", **route}
+    outs = [d for d in bitmap_dates(_meta(client, source, "Checkins", q, "Tickets_CHECKINS"),
+                                    f"Checkins {route}") if today < d <= until]
+    if not outs:
+        return
+    backs = set(bitmap_dates(_meta(client, source, "Checkouts", q, "Tickets_CHECKOUTS"),
+                             f"Checkouts {route}"))
+    for c in windows(outs):
+        for n in source.payload.get("stays", [7, 14]):
+            r = c + timedelta(days=int(n))
+            if not any(r + timedelta(days=k) in backs for k in range(-DELTA, DELTA + 1)):
+                continue
+            text = client.fetch(source, None, params=price_params(src, trg, c, r, adults)).text
+            requests.append({**route, "checkin": c.isoformat(), "checkout": r.isoformat(),
+                             "flights": extract_flights(text)})
 
 
 # --------------------------------------------------------------------------- parsing
-
-
-def _iata(value: str, path: str) -> str:
-    value = value.strip()
-    if not _IATA.match(value):
-        raise ParseError(f"bad IATA code at {path}: {value!r}")
-    return value
 
 
 def _date(value: str, path: str) -> date:
@@ -189,19 +194,9 @@ def _date(value: str, path: str) -> date:
         raise ParseError(f"bad date at {path}: {value!r}") from e
 
 
-def _flight_no(value: str, path: str) -> str:
-    value = value.strip()
-    if not _FLIGHT_NO.match(value):
-        raise ParseError(f"bad flight number at {path}: {value!r}")
-    return value.replace(" ", "")
-
-
 def parse(data: Any, observed_at: datetime) -> list[FlightOffer]:
     """Map one raw bundle to round-trip FlightOffers. Raise ParseError on unexpected shape."""
-    if not isinstance(data, dict) or data.get("bundle_version") != BUNDLE_VERSION \
-            or data.get("operator") != OPERATOR:
-        got = list(data)[:8] if isinstance(data, dict) else type(data).__name__
-        raise ParseError(f"not an anex bundle v{BUNDLE_VERSION} (got {got})")
+    check_bundle(data, OPERATOR, BUNDLE_VERSION)
     if data.get("passengers") != 1:
         raise ParseError(f"expected a 1-adult crawl, got passengers={data.get('passengers')!r}")
     if data.get("error"):
@@ -251,8 +246,10 @@ def _offer(block: Any, path: str, observed_at: datetime, req: dict[str, Any]) ->
         raise ParseError(f"{path}: expected 2 legs and a price, got {len(legs)} legs, "
                          f"{len(prices)} prices")
     (out_d, out_no, origin, dest), (ret_d, ret_no, ret_from, ret_to) = legs
-    origin, dest = _iata(origin, f"{path}.out.from"), _iata(dest, f"{path}.out.to")
-    if _iata(ret_from, f"{path}.back.from") != dest or _iata(ret_to, f"{path}.back.to") != origin:
+    origin = as_iata(origin.strip(), f"{path}.out.from")
+    dest = as_iata(dest.strip(), f"{path}.out.to")
+    if as_iata(ret_from.strip(), f"{path}.back.from") != dest \
+            or as_iata(ret_to.strip(), f"{path}.back.to") != origin:
         return None  # open-jaw
     outbound, inbound = _date(out_d, f"{path}.out.date"), _date(ret_d, f"{path}.back.date")
     if inbound < outbound:
@@ -270,7 +267,7 @@ def _offer(block: Any, path: str, observed_at: datetime, req: dict[str, Any]) ->
         return_date=inbound,
         price_pln=Decimal(min(amounts)).quantize(Decimal("0.01")),
         observed_at=observed_at,
-        flight_no=f"{_flight_no(out_no, f'{path}.out.flight')}/"
-                  f"{_flight_no(ret_no, f'{path}.back.flight')}",
+        flight_no=f"{as_flight_no(out_no, f'{path}.out.flight')}/"
+                  f"{as_flight_no(ret_no, f'{path}.back.flight')}",
         offer_url=offer_url(req, outbound, inbound),
     )

@@ -1,0 +1,32 @@
+name: crawl
+
+# One operator's crawl, called from ingest.yml. continue-on-error: a failure is recorded in
+# raw_fetches (pg_cron retries it hourly, migration 026) and shown on the page as stale data.
+on:
+  workflow_call:
+    inputs:
+      source:
+        type: string
+        required: true
+      timeout:
+        description: "Job timeout in minutes"
+        type: number
+        default: 10
+
+jobs:
+  crawl:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e .
+      - run: python -m ingest.run --source "$SOURCE"
+        continue-on-error: true
+        env:
+          SOURCE: ${{ inputs.source }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}

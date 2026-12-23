@@ -23,11 +23,10 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-import httpx
-
 from ingest.config import SourceConfig
 from ingest.http_client import Fetcher
 from ingest.models import FlightOffer, ParseError
+from ingest.sources._common import FETCH_ERRORS, as_iata, check_bundle, make_bundle, req
 
 OPERATOR = "itaka"
 BUNDLE_VERSION = 1
@@ -36,7 +35,6 @@ _LIST_LINE = re.compile(r'^[0-9a-f]+:(\{"flightsList":.*)$', re.MULTILINE)
 _SPACES = r"\s\u00a0\u202f"  # regular, non-breaking, narrow no-break (pl-PL grouping)
 _PRICE = re.compile(rf"^[{_SPACES}]*(\d{{1,3}}(?:[{_SPACES}]?\d{{3}})*(?:[.,]\d{{1,2}})?)"
                     rf"[{_SPACES}]*zł[{_SPACES}]*$")
-_IATA = re.compile(r"^[A-Z]{3}$")
 # Raw-bundle whitelist (see trim_offer).
 _OFFER_KEYS = ("type", "currency", "pricePerPerson", "isApproximateSchedule", "url")
 BOOKING_PREFIX = "https://www.itaka.pl/booking?"
@@ -120,7 +118,7 @@ def crawl(client: Fetcher, source: SourceConfig, today: date) -> dict[str, Any]:
     while True:
         try:
             resp = client.fetch(source, None, params=page_params(source, page))
-        except (RuntimeError, httpx.HTTPError) as e:  # RequestCapReached, BlockedError, give-up
+        except FETCH_ERRORS as e:
             log.error("itaka crawl stopped at page %d: %s", page, e)
             truncated, fetch_error = True, f"page {page}: {e}"
             break
@@ -150,37 +148,20 @@ def crawl(client: Fetcher, source: SourceConfig, today: date) -> dict[str, Any]:
             break
         page += 1
 
-    return {
-        "bundle_version": BUNDLE_VERSION,
-        "operator": OPERATOR,
-        "passengers": int(source.payload.get("adults", 1)),
-        "fetched_for": today.isoformat(),
-        "truncated": truncated,
-        "fetch_error": fetch_error,
-        "pages_count": pages_count,
-        "rate_count": rate_count,
-        "pages": pages,
-    }
+    return make_bundle(OPERATOR, BUNDLE_VERSION, int(source.payload.get("adults", 1)), today,
+                       truncated=truncated, fetch_error=fetch_error, pages_count=pages_count,
+                       rate_count=rate_count, pages=pages)
 
 
 # --------------------------------------------------------------------------- parsing
 
 
-def _req(obj: Any, key: str, path: str) -> Any:
-    if not isinstance(obj, dict) or key not in obj or obj[key] is None:
-        raise ParseError(f"missing required field {path}.{key}")
-    return obj[key]
-
-
 def _iata(obj: Any, path: str) -> str:
-    code = _req(obj, "airportCode", path)
-    if not isinstance(code, str) or not _IATA.match(code):
-        raise ParseError(f"bad IATA code at {path}.airportCode: {code!r}")
-    return code
+    return as_iata(req(obj, "airportCode", path), f"{path}.airportCode")
 
 
 def _date(obj: Any, path: str) -> date:
-    value = _req(obj, "dateIso", path)
+    value = req(obj, "dateIso", path)
     try:
         return date.fromisoformat(str(value))
     except ValueError as e:
@@ -204,13 +185,10 @@ def parse_price(value: Any, path: str) -> Decimal:
 
 def parse(data: Any, observed_at: datetime) -> list[FlightOffer]:
     """Map one raw bundle to round-trip FlightOffers. Raise ParseError on unexpected shape."""
-    if not isinstance(data, dict) or data.get("bundle_version") != BUNDLE_VERSION \
-            or data.get("operator") != OPERATOR:
-        got = list(data)[:8] if isinstance(data, dict) else type(data).__name__
-        raise ParseError(f"not an itaka bundle v{BUNDLE_VERSION} (got {got})")
+    check_bundle(data, OPERATOR, BUNDLE_VERSION)
     if data.get("passengers") != 1:
         raise ParseError(f"expected a 1-adult crawl, got passengers={data.get('passengers')!r}")
-    pages = _req(data, "pages", "$")
+    pages = req(data, "pages", "$")
     if not isinstance(pages, list) or not pages:
         raise ParseError("$.pages: expected a non-empty list")
 
@@ -222,7 +200,7 @@ def parse(data: Any, observed_at: datetime) -> list[FlightOffer]:
             raise ParseError(f"{ppath}: expected an object")
         if "error" in page:
             raise ParseError(f"{ppath} (page {page.get('page')}): {page['error']}")
-        items = _req(page, "flightsList", ppath)
+        items = req(page, "flightsList", ppath)
         if not isinstance(items, list):
             raise ParseError(f"{ppath}.flightsList: expected a list")
         for oi, o in enumerate(items):
@@ -251,21 +229,21 @@ def _offer(o: Any, path: str, observed_at: datetime) -> FlightOffer | None:
     # Itaka dropped `currency` on 2026-11-26; the price regex still requires "zł".
     if o.get("currency", "PLN") != "PLN":
         raise ParseError(f"{path}.currency: expected 'PLN', got {o.get('currency')!r}")
-    out_leg = _req(o, "departureFlight", path)
-    ret_leg = _req(o, "returnFlight", path)
+    out_leg = req(o, "departureFlight", path)
+    ret_leg = req(o, "returnFlight", path)
     op, rp = f"{path}.departureFlight", f"{path}.returnFlight"
-    origin = _iata(_req(out_leg, "departure", op), f"{op}.departure")
-    dest = _iata(_req(out_leg, "arrival", op), f"{op}.arrival")
-    ret_from = _iata(_req(ret_leg, "departure", rp), f"{rp}.departure")
-    out_date = _date(_req(out_leg, "departure", op), f"{op}.departure")
-    ret_date = _date(_req(ret_leg, "departure", rp), f"{rp}.departure")
-    ret_to = _iata(_req(ret_leg, "arrival", rp), f"{rp}.arrival")
+    origin = _iata(req(out_leg, "departure", op), f"{op}.departure")
+    dest = _iata(req(out_leg, "arrival", op), f"{op}.arrival")
+    ret_from = _iata(req(ret_leg, "departure", rp), f"{rp}.departure")
+    out_date = _date(req(out_leg, "departure", op), f"{op}.departure")
+    ret_date = _date(req(ret_leg, "departure", rp), f"{rp}.departure")
+    ret_to = _iata(req(ret_leg, "arrival", rp), f"{rp}.arrival")
     if ret_from != dest or ret_to != origin:
         # Open-jaw: valid offer, but it doesn't fit one origin/destination segment. Skip it.
         return None
     if ret_date < out_date:
         raise ParseError(f"{path}: return {ret_date} before outbound {out_date}")
-    price = parse_price(_req(o, "pricePerPerson", path), f"{path}.pricePerPerson")
+    price = parse_price(req(o, "pricePerPerson", path), f"{path}.pricePerPerson")
     out_no, ret_no = out_leg.get("flightNumber"), ret_leg.get("flightNumber")
     return FlightOffer(
         operator=OPERATOR,

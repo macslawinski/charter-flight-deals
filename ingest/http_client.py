@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import random
 import time
+from email.utils import parsedate_to_datetime
 from typing import Any, Protocol, Self
 
 import httpx
@@ -12,6 +13,8 @@ import httpx
 from ingest.config import Settings, SourceConfig
 
 log = logging.getLogger(__name__)
+
+MAX_WAIT_SECONDS = 300  # longest single wait: CI jobs are killed after 30 minutes
 
 
 class BlockedError(RuntimeError):
@@ -88,7 +91,7 @@ class PoliteClient:
             except httpx.TransportError as e:  # timeouts, TLS/connection resets: transient
                 if attempt == self._s.max_retries:
                     raise
-                wait = min(2**attempt * 5, 300)
+                wait = min(2**attempt * 5, MAX_WAIT_SECONDS)
                 log.warning("%r, attempt %s, sleeping %ss", e, attempt + 1, wait)
                 time.sleep(wait)
                 continue
@@ -98,7 +101,12 @@ class PoliteClient:
             if resp.status_code == 403:
                 raise BlockedError(f"403 from {url}; stopping run")
             if resp.status_code == 429 or resp.status_code >= 500:
-                wait = _retry_after(resp) or min(2**attempt * 5, 300)
+                if attempt == self._s.max_retries:
+                    break
+                wait = _retry_after(resp) or min(2**attempt * 5, MAX_WAIT_SECONDS)
+                if wait > MAX_WAIT_SECONDS:  # don't come back sooner than asked: end the run
+                    raise RuntimeError(f"giving up on {url}: HTTP {resp.status_code}, "
+                                       f"Retry-After {wait:.0f}s")
                 log.warning("HTTP %s, attempt %s, sleeping %ss", resp.status_code, attempt + 1, wait)
                 time.sleep(wait)
                 continue
@@ -123,5 +131,9 @@ def _retry_after(resp: httpx.Response) -> float | None:
         return None
     try:
         return float(value)
+    except ValueError:
+        pass
+    try:  # the other allowed form: an HTTP date
+        return max(parsedate_to_datetime(value).timestamp() - time.time(), 0)
     except ValueError:
         return None

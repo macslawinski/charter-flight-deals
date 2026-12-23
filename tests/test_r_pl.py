@@ -62,7 +62,7 @@ def test_destination_without_inbound_yields_nothing(bundle):
 @pytest.mark.parametrize(
     ("mutate", "message"),
     [
-        (lambda b: b.pop("bundle_version"), "not an r_pl bundle"),
+        (lambda b: b.pop("bundle_version"), "not a valid r_pl bundle"),
         (lambda b: b["inbound"]["AYT"][0]["Bilety"][0].pop("CenaRazem"), "CenaRazem"),
         (lambda b: b["inbound"]["AYT"][0]["Bilety"][0].update(CenaRazem=0), "bad price"),
         (lambda b: b["inbound"]["AYT"][0]["Bilety"][0].update(BindId="1_2"), "no matching outbound"),

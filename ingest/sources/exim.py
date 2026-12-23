@@ -25,11 +25,11 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
-import httpx
-
+from ingest.airports import POLISH_AIRPORTS
 from ingest.config import SourceConfig
 from ingest.http_client import Fetcher
 from ingest.models import FlightOffer, ParseError
+from ingest.sources._common import FETCH_ERRORS, as_flight_no, as_iata, check_bundle, make_bundle
 
 OPERATOR = "exim"
 BUNDLE_VERSION = 1
@@ -49,12 +49,6 @@ _SAFE_ID = re.compile(r"^\d+_\d+$")
 # The "Rezerwuj" button's target (checked 2026-12-06: opens this flight's booking form, no token).
 BOOKING_URL = ("https://aff.exim.pl/index.php?fun=16&affaction=flightticket&cmd=fticketbooking1"
                "&vars[adultnum]=1&vars[infants]=0&flightid=")
-_IATA = re.compile(r"^[A-Z]{3}$")
-# Exim sells flights from Poland only. Stored rows lose the float:right marker that tells arrival
-# from departure, so a swapped column order would silently reverse routes: fail instead.
-_POLISH_AIRPORTS = {"WAW", "WMI", "KTW", "KRK", "GDN", "POZ", "WRO", "RZE", "LUZ", "SZZ", "BZG",
-                    "LCJ", "OSZ", "RDO", "IEG", "SZY"}
-_FLIGHT_NO = re.compile(r"^[A-Z0-9]{2,3}\s?\d{1,4}[A-Z]?$")
 
 log = logging.getLogger(__name__)
 
@@ -87,7 +81,9 @@ def extract_rows(text: str) -> list[str]:
         if end < 0 or (i + 1 < len(starts) and end > starts[i + 1]):
             raise ParseError(f"row {i}: no closing </ul>")
         row = text[s:end]
-        legs, summary, price = row.find('<div class="Departure">'), row.find('<div class="Summation">'),             row.find('<div class="Price">')
+        legs = row.find('<div class="Departure">')
+        summary = row.find('<div class="Summation">')
+        price = row.find('<div class="Price">')
         if min(legs, summary, price) < 0:
             # Keep the whole row: parse raises on it with the flightid, layout changes stay visible.
             rows.append(_WS.sub(" ", _NOISE.sub("", row)))
@@ -106,32 +102,17 @@ def crawl(client: Fetcher, source: SourceConfig, today: date) -> dict[str, Any]:
         rows = extract_rows(text)
         if not rows and "Brak wyników" not in text:
             error = "no result rows and no 'Brak wyników' marker: layout changed?"
-    except (RuntimeError, httpx.HTTPError) as e:  # RequestCapReached, BlockedError, give-up
+    except FETCH_ERRORS as e:
         log.error("exim crawl failed: %s", e)
         truncated, fetch_error = True, str(e)
     except ParseError as e:
         error = str(e)
     log.info("exim: %d rows", len(rows))
-    return {
-        "bundle_version": BUNDLE_VERSION,
-        "operator": OPERATOR,
-        "passengers": int(source.payload.get("adults", 1)),
-        "fetched_for": today.isoformat(),
-        "truncated": truncated,
-        "fetch_error": fetch_error,
-        "error": error,
-        "rows": rows,
-    }
+    return make_bundle(OPERATOR, BUNDLE_VERSION, int(source.payload.get("adults", 1)), today,
+                       truncated=truncated, fetch_error=fetch_error, error=error, rows=rows)
 
 
 # --------------------------------------------------------------------------- parsing
-
-
-def _iata(value: str, path: str) -> str:
-    value = value.strip()
-    if not _IATA.match(value):
-        raise ParseError(f"bad IATA code at {path}: {value!r}")
-    return value
 
 
 def _date(value: str, path: str) -> date:
@@ -139,13 +120,6 @@ def _date(value: str, path: str) -> date:
         return date.fromisoformat(value.strip())
     except ValueError as e:
         raise ParseError(f"bad date at {path}: {value!r}") from e
-
-
-def _flight_no(value: str, path: str) -> str:
-    value = value.strip()
-    if not _FLIGHT_NO.match(value):
-        raise ParseError(f"bad flight number at {path}: {value!r}")
-    return value.replace(" ", "")
 
 
 def parse_price(value: str, path: str) -> Decimal:
@@ -157,10 +131,7 @@ def parse_price(value: str, path: str) -> Decimal:
 
 def parse(data: Any, observed_at: datetime) -> list[FlightOffer]:
     """Map one raw bundle to round-trip FlightOffers. Raise ParseError on unexpected shape."""
-    if not isinstance(data, dict) or data.get("bundle_version") != BUNDLE_VERSION \
-            or data.get("operator") != OPERATOR:
-        got = list(data)[:8] if isinstance(data, dict) else type(data).__name__
-        raise ParseError(f"not an exim bundle v{BUNDLE_VERSION} (got {got})")
+    check_bundle(data, OPERATOR, BUNDLE_VERSION)
     if data.get("passengers") != 1:
         raise ParseError(f"expected a 1-adult crawl, got passengers={data.get('passengers')!r}")
     if data.get("error"):
@@ -192,11 +163,14 @@ def _offer(row: Any, path: str, observed_at: datetime) -> FlightOffer | None:
         raise ParseError(f"{path} (flightid {fid.group(1) if fid else '?'}): no {', '.join(missing)} block")
     out_no, out_to, out_from, _, out_date = out_m.groups()
     ret_no, ret_to, ret_from, _, ret_date = ret_m.groups()
-    origin = _iata(out_from, f"{path}.Departure.from")
-    if origin not in _POLISH_AIRPORTS:
+    origin = as_iata(out_from.strip(), f"{path}.Departure.from")
+    # Exim sells flights from Poland only. Stored rows lose the float:right marker that tells arrival
+    # from departure, so a swapped column order would silently reverse routes: fail instead.
+    if origin not in POLISH_AIRPORTS:
         raise ParseError(f"{path}: departure {origin!r} is not a Polish airport (column order changed?)")
-    dest = _iata(out_to, f"{path}.Departure.to")
-    if _iata(ret_from, f"{path}.Arrival.from") != dest or _iata(ret_to, f"{path}.Arrival.to") != origin:
+    dest = as_iata(out_to.strip(), f"{path}.Departure.to")
+    if as_iata(ret_from.strip(), f"{path}.Arrival.from") != dest \
+            or as_iata(ret_to.strip(), f"{path}.Arrival.to") != origin:
         return None  # open-jaw: doesn't fit one origin/destination segment
     outbound = _date(out_date, f"{path}.Departure.date")
     inbound = _date(ret_date, f"{path}.Arrival.date")
@@ -211,7 +185,7 @@ def _offer(row: Any, path: str, observed_at: datetime) -> FlightOffer | None:
         return_date=inbound,
         price_pln=parse_price(price_m.group(1), f"{path}.Price"),
         observed_at=observed_at,
-        flight_no=f"{_flight_no(out_no, f'{path}.Departure.flight')}/"
-                  f"{_flight_no(ret_no, f'{path}.Arrival.flight')}",
+        flight_no=f"{as_flight_no(out_no, f'{path}.Departure.flight')}/"
+                  f"{as_flight_no(ret_no, f'{path}.Arrival.flight')}",
         offer_url=BOOKING_URL + fid.group(1) if fid and _SAFE_ID.match(fid.group(1)) else None,
     )

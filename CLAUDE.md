@@ -63,13 +63,14 @@ disabled for this project.
 ## Repository layout (target)
 ```
 ingest/            # Python package: config, http client, source parsers, db store, run.py
-  sources/r_pl.py  # r.pl request building + JSON → FlightOffer mapping
+  sources/r_pl.py  # r.pl request building + JSON → FlightOffer mapping (one module per operator)
+  sources/_common.py  # shared validation, bundle header, failure policy
 config/            # sources.toml (URL, method, headers, payload template) — no secrets
 db/migrations/     # 001_schema.sql, 002_seed_zones.sql, 003_transform.sql, ...
 scripts/           # export_deals.py (DB → deals.json), helpers
 web/               # frontend
 tests/             # unit tests (parser) + SQL tests on synthetic data
-.github/workflows/ # ingest.yml (dispatched by pg_cron)
+.github/workflows/ # ingest.yml (dispatched by pg_cron; crawl.yml = one operator), web.yml, tests.yml
 ```
 
 ## Data source rules (r.pl)
@@ -153,6 +154,9 @@ Cold start is expected: the first deals appear only after enough history accumul
 - Write tests for: JSON → FlightOffer mapping (with a saved sample response), dedupe within a run,
   and the transform on synthetic data (planted deal is found; 3-day long-haul flight is dropped;
   segment with too few flights yields no deal; a 10% drop is not flagged).
+- After merging a change to code Anex runs on (`ingest/run.py`, `http_client.py`, `store.py`, `config.py`,
+  `models.py`, `sources/_common.py`, `sources/anex.py`): `homeassistant-addon/deploy.ps1` + Rebuild in HA. The
+  `anex-health` job in `ingest.yml` fails until then.
 - Ingestion supports `--dry-run` and `--from-file sample.json` for testing without the network/DB.
 - Before calling something done: `ruff check .`, `pyright`, `pytest`, and for SQL changes run them against real data
   in Supabase and sanity-check a few results by hand.

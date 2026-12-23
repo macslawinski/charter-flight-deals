@@ -2,18 +2,21 @@
 
 Darmowa aplikacja, która śledzi ceny **samych lotów czarterowych** (bez hoteli i pakietów) polskich
 biur podróży i oznacza loty *naprawdę* tanie — z weryfikowalnym dowodem rabatu.
-Obecny etap: **proof of concept z jednym operatorem — r.pl (Rainbow Tours)**.
+Obecny etap: **proof of concept z pięcioma operatorami — r.pl (Rainbow), Itaka, TUI, Exim Tours, Anex Tour**.
 Zakres i reguły biznesowe: `CLAUDE.md`.
 
 ## Jak to działa
 
-1. **Pobieranie** (`ingest/`) — co kilka godzin skrypt odpytuje API czarterów r.pl:
-   lista kierunków → wyloty dla każdego kierunku → powroty (w paczkach po 200 pakietów).
-   Pełny przebieg to ok. 90 zapytań z losową przerwą 3–8 s; przy 403 przebieg się zatrzymuje.
+1. **Pobieranie** (`ingest/`) — r.pl trzy razy dziennie, pozostali dwa razy. Przebieg to od 1 zapytania
+   (Exim) do ok. 215 (Itaka), z losową przerwą między nimi; przy 403 przebieg się zatrzymuje.
+   Zegarem jest pg_cron w Supabase, który uruchamia GitHub Actions (`ingest.yml`) i co godzinę
+   ponawia nieudane przebiegi. Anex blokuje serwery GitHuba, więc działa z domu jako dodatek
+   Home Assistant (`homeassistant-addon/`).
 2. **Zapis** (Postgres / Supabase) — surowa odpowiedź trafia do `raw_fetches` (14 dni),
    loty do `flights`, a dzienna cena do `price_snapshots` (cena za osobę w PLN, tam i z powrotem).
-3. **Transformacja** (SQL) — średnia krocząca z 30 dni dla segmentu (lotnisko wylotu + cel +
-   miesiąc wylotu), filtr sensownej długości pobytu, reguła okazji: cena ≤ 85% średniej.
+3. **Transformacja** (SQL) — średnia krocząca z 30 dni dla segmentu (operator + lotnisko wylotu +
+   cel + miesiąc wylotu), filtr sensownej długości pobytu, reguła okazji: cena ≤ 85% średniej
+   i ≤ 85% wcześniejszej średniej ceny tego samego lotu.
 4. **Strona** (`web/`) — statyczna lista okazji z dowodem, np.
    `1 249 zł ≤ 0,85 × 1 612 zł = 1 370 zł → 22,5% poniżej średniej (14 lotów, 312 obserwacji)`.
 
@@ -40,13 +43,14 @@ python -m ingest.run --from-file tests/fixtures/r_pl_sample.json `
     --database-url postgresql://postgres@localhost:5432/cfd_local
 ```
 
-Testy bazy (`tests/test_store.py`) używają `cfd_local` i są pomijane, gdy Postgres nie działa.
+Testy bazy używają `cfd_local` i są pomijane, gdy Postgres nie działa. W CI baza jest zawsze.
 
 ## Uruchamianie pobierania
 
 | Polecenie | Co robi |
 |---|---|
 | `python -m ingest.run --dry-run` | pobiera dane z r.pl, parsuje, niczego nie zapisuje |
+| `python -m ingest.run --source tui` | inny operator: `itaka`, `tui`, `exim`, `anex` |
 | `python -m ingest.run --dry-run --save-raw data/r_pl_raw.json` | j.w. + zapisuje surowy plik |
 | `python -m ingest.run` | pobiera i zapisuje do bazy z `DATABASE_URL` |
 | `python -m ingest.run --from-file plik.json` | zapisuje do bazy dane z zapisanego pliku |
@@ -60,11 +64,12 @@ lub 403 (zapisane to, co udało się pobrać).
 | Ścieżka | Zawartość |
 |---|---|
 | `ingest/` | pakiet Pythona: konfiguracja, klient HTTP, parsery źródeł, zapis do bazy |
-| `ingest/sources/r_pl.py` | pobieranie i mapowanie API r.pl → `FlightOffer` |
+| `ingest/sources/` | po jednym module na operatora: pobieranie i mapowanie → `FlightOffer` |
 | `config/sources.toml` | definicje endpointów (bez sekretów) |
 | `db/migrations/` | numerowane migracje SQL — zastosowanej migracji się nie edytuje |
 | `scripts/` | `export_deals.py` (baza → `deals.json`), `db_local.py`, `json_shape.py` |
 | `web/` | statyczny frontend (Vercel) |
+| `homeassistant-addon/` | pobieranie Anexa z domu; po zmianie kodu, którego używa Anex, trzeba uruchomić `deploy.ps1` i Rebuild (przypomina o tym job `anex-health`) |
 | `tests/` | testy parsera, zapisu do bazy i transformacji SQL |
 
 ## Praca z gitem
@@ -74,6 +79,6 @@ muszą przejść `ruff check .`, `pyright` i `pytest`.
 
 ## Uwagi prawne
 
-API r.pl jest nieudokumentowane i używane tylko na potrzeby PoC. Przed publicznym startem
-planujemy poprosić Rainbow o zgodę lub oficjalny feed. Skrypt przedstawia się własnym
+Źródła operatorów są nieudokumentowane i używane tylko na potrzeby PoC. Przed publicznym startem
+planujemy poprosić operatorów o zgodę lub oficjalny feed. Skrypt przedstawia się własnym
 User-Agentem i nie obchodzi żadnych zabezpieczeń.
