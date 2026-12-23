@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import re
 import statistics
 from collections.abc import Iterable
-from datetime import date
+from datetime import date, timedelta
 from html import escape
 from itertools import pairwise
 from typing import Any
@@ -307,3 +308,43 @@ def render_wait(outcomes: list[dict[str, Any]], curve: list[dict[str, Any]], as_
     return page(f"{title} Ceny czarterów przed wylotem | Czarterowe okazje",
                 "Co dzieje się z cenami lotów czarterowych w ostatnich tygodniach przed wylotem: ile lotów tanieje, a ile znika. "
                 f"Dane własne, stan na {day(as_of)}.", f"{SITE_URL}{path}", body)
+
+
+# ---------- the day's best deals, with a picture to share ----------
+
+BEST, BEST_LEAD = 5, 3  # how many, and the earliest departure (days ahead) that is still worth sharing
+
+
+def best_deals(payload: dict[str, Any], as_of: date) -> list[dict[str, Any]]:
+    """Biggest discount first, one per destination. The rule is printed on the page; never pick by hand."""
+    first = (as_of + timedelta(days=BEST_LEAD)).isoformat()
+    seen: set[str] = set()
+    ranked = sorted((d for d in payload.get("deals", []) if d["outbound_date"] >= first),
+                    key=lambda d: (-d["discount_pct"], d["current_price"], d["flight_key"]))
+    return [d for d in ranked if not (d["dest_iata"] in seen or seen.add(d["dest_iata"]))][:BEST]
+
+
+def best_dates(d: dict[str, Any]) -> str:
+    out, back = date.fromisoformat(d["outbound_date"]), d["return_date"] and date.fromisoformat(d["return_date"])
+    return f"{short(out)} – {short(back)} {back.year}, {stay(d['stay_days'])}" if back else f"{short(out)} {out.year}"
+
+
+def render_best(best: list[dict[str, Any]], as_of: date) -> str:
+    title, path = "Pięć najlepszych okazji dnia", "/najlepsze-okazje"
+    items = "".join(
+        f'<li class="offer"><div><h2><a href="/#lot-{re.sub("[^A-Za-z0-9-]", "_", d["flight_key"])}">{escape(d["origin_name"])} – {escape(d["dest_name"])}</a></h2>'
+        f'<p class="when">{best_dates(d)}, {escape(op_name(d["operator"]))}</p>'
+        f'<p class="fares"><span>zwykle {zl(d["baseline_used"])}</span>'
+        f'{f"<span>+ {zl(d['bag_fee'])} za bagaż rejestrowany</span>" if d.get("bag_fee") else ""}</p></div>'
+        f'<p class="gap"><small>−{d["discount_pct"]:.0f}%</small><b>{zl(d["current_price"])}</b><small>za osobę</small></p></li>'
+        for d in best)
+    body = f"""  <main class="route">
+{breadcrumbs([("Czarterowe okazje", "/"), (title, path)])}    <h1>{title}</h1>
+    <p class="lede">{f"Stan na {day(as_of)}. Wybiera je reguła, nie człowiek: największy rabat względem zwykłej ceny, jedna okazja na kierunek, wylot najwcześniej za {BEST_LEAD} dni." if best else "Dziś nie ma okazji z wylotem za co najmniej 3 dni."}</p>
+    <ol class="offers">{items}</ol>
+    <p><a href="{path}.png" download>Pobierz obrazek do udostępnienia</a> · <a href="/">Wszystkie okazje z wyliczeniem</a></p>
+  </main>
+"""
+    return page(f"{title}: {day(as_of)} | Czarterowe okazje",
+                f"Największe rabaty na loty czarterowe z Polski, {day(as_of)}: " + ", ".join(f"{d['dest_name']} za {zl(d['current_price'])}" for d in best) + ".",
+                f"{SITE_URL}{path}", body, image=f"{path}.png")

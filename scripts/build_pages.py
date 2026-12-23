@@ -30,8 +30,16 @@ sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 from export_deals import origin_name, route_slug, slugify
-from extra_pages import WAIT_CURVE, WAIT_OUTCOMES, render_same_flight, render_wait
-from og_image import route_image
+from extra_pages import (
+    WAIT_CURVE,
+    WAIT_OUTCOMES,
+    best_dates,
+    best_deals,
+    render_best,
+    render_same_flight,
+    render_wait,
+)
+from og_image import best_image, route_image
 from page_base import (
     MONTHS,
     OPERATORS,
@@ -134,7 +142,9 @@ def render_route(slug: str, rows: list[dict[str, Any]], as_of: date,
         f"<li><a href=\"/#{escape(deal_anchor(r))}\">{short(r['outbound_date'])} – "
         f"{short(r['return_date'])}, {stay(r['stay_days'])}, {escape(op_name(r['operator']))}: "
         f"{zl(r['price'])}</a></li>" for r in deals[:10])
-    data = {"as_of": as_of.isoformat(), "ops": OPERATORS, "flights": [
+    fees = {op: bag_fee(op, r0["zone"]) for op in {r["operator"] for r in rows}}
+    data = {"as_of": as_of.isoformat(), "name": f"{origin} – {dest}", "ops": OPERATORS,
+            "bag": {op: fee for op, fee in fees.items() if fee}, "flights": [
         [r["outbound_date"].isoformat(), r["return_date"].isoformat() if r["return_date"] else None,
          r["operator"], float(r["price"]), 1 if r["is_deal"] else 0, short_link(r)] for r in rows]}
     # "</" can't end the script element inside JSON
@@ -240,6 +250,10 @@ def _hub_table(head: str, items: list[tuple[str, str, str, dict[str, Any]]]) -> 
             f'<th scope="col">Okazje dziś</th></tr></thead><tbody>{trs}</tbody></table></div>')
 
 
+def _rss_link(what: str, path: str) -> str:
+    return f'<p>Nowe okazje {escape(what)} możesz śledzić w czytniku RSS: <a href="{path}">kanał RSS</a>.</p>'
+
+
 def render_origin_hub(code: str, routes: dict[str, list[dict[str, Any]]], as_of: date) -> str:
     gen, name = origin_gen(code), origin_name(code)
     items = sorted(((f"/trasy/{s}", rs[0]["dest_name"], rs[0]["dest_country"] or "", summary(rs))
@@ -255,9 +269,10 @@ def render_origin_hub(code: str, routes: dict[str, list[dict[str, Any]]], as_of:
       {plural(len(items), 'kierunku', 'kierunków', 'kierunków')}. Najtańszy lot kosztuje {zl(best[3]['min'])} za osobę w obie strony.
       Kliknij kierunek, żeby zobaczyć wszystkie terminy i kalendarz cen.</p>
     {_hub_table("Kierunek", items)}
+    {_rss_link(f"z {gen}", f"/loty-z/{origin_slug(code)}.xml")}
   </main>
 """
-    return page(title, desc, f"{SITE_URL}/loty-z/{origin_slug(code)}", body)
+    return page(title, desc, f"{SITE_URL}/loty-z/{origin_slug(code)}", body, feed=f"/loty-z/{origin_slug(code)}.xml")
 
 
 def render_dest_hub(dslug: str, routes: dict[str, list[dict[str, Any]]], as_of: date) -> str:
@@ -276,9 +291,10 @@ def render_dest_hub(dslug: str, routes: dict[str, list[dict[str, Any]]], as_of: 
     <p class="lede">Na dziś ({day(as_of)}) czartery w tym kierunku startują z
       {plural(len(items), 'lotniska', 'lotnisk', 'lotnisk')} w Polsce. Najtaniej: {zl(best[3]['min'])} za osobę w obie strony.</p>
     {_hub_table("Wylot", items)}
+    {_rss_link(f"do: {dest}", f"/loty-do/{dslug}.xml")}
   </main>
 """
-    return page(title, desc, f"{SITE_URL}/loty-do/{dslug}", body)
+    return page(title, desc, f"{SITE_URL}/loty-do/{dslug}", body, feed=f"/loty-do/{dslug}.xml")
 
 
 def related_links(slug: str, rs: list[dict[str, Any]], routes: dict[str, list[dict[str, Any]]]) -> str:
@@ -304,10 +320,11 @@ def related_links(slug: str, rs: list[dict[str, Any]], routes: dict[str, list[di
     return out
 
 
-def render_feed(payload: dict[str, Any]) -> str:
-    """RSS 2.0: today's deals, newest first; guid changes when a flight becomes a deal again."""
+def render_feed(payload: dict[str, Any], name: str = "", path: str = "/", **only: str) -> str:
+    """RSS 2.0: today's deals, newest first; guid changes when a flight becomes a deal again.
+    `only`: fields a deal must have, e.g. origin_iata="KTW"."""
     items = []
-    deals = sorted(payload.get("deals", []), key=lambda d: d.get("deal_since") or "", reverse=True)
+    deals = sorted((d for d in payload.get("deals", []) if all(d[k] == v for k, v in only.items())), key=lambda d: d.get("deal_since") or "", reverse=True)
     for d in deals[:100]:
         since = datetime.fromisoformat(d.get("deal_since") or d["as_of"]).replace(hour=6, tzinfo=UTC)
         title = (f"{d['origin_name']} – {d['dest_name']} za {zl(d['current_price'])} "
@@ -329,8 +346,8 @@ def render_feed(payload: dict[str, Any]) -> str:
     return f"""<?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0">
 <channel>
-  <title>Czarterowe okazje</title>
-  <link>{SITE_URL}/</link>
+  <title>{escape(f"Czarterowe okazje {name}".strip())}</title>
+  <link>{SITE_URL}{path}</link>
   <description>Loty czarterowe bez hotelu, co najmniej 15% tańsze niż zwykle, z wyliczeniem rabatu.</description>
   <language>pl</language>
   <lastBuildDate>{format_datetime(built)}</lastBuildDate>
@@ -378,14 +395,24 @@ def build(out: Path, rows: list[dict[str, Any]], payload: dict[str, Any], as_of:
     for code, rs in by_origin.items():
         (dirs["loty-z"] / f"{origin_slug(code)}.html").write_text(
             render_origin_hub(code, rs, as_of), encoding="utf-8")
+        (dirs["loty-z"] / f"{origin_slug(code)}.xml").write_text(
+            render_feed(payload, f"z {origin_gen(code)}", f"/loty-z/{origin_slug(code)}", origin_iata=code), encoding="utf-8")
         paths.append(f"/loty-z/{origin_slug(code)}")
     for dslug, rs in by_dest.items():
+        r0 = next(iter(rs.values()))[0]
         (dirs["loty-do"] / f"{dslug}.html").write_text(render_dest_hub(dslug, rs, as_of), encoding="utf-8")
+        (dirs["loty-do"] / f"{dslug}.xml").write_text(
+            render_feed(payload, f"do: {r0['dest_name']}", f"/loty-do/{dslug}", dest_iata=r0["dest_iata"]), encoding="utf-8")
         paths.append(f"/loty-do/{dslug}")
+    best = best_deals(payload, as_of)
+    best_image([(f"{d['origin_name']} – {d['dest_name']}", best_dates(d) + (f", + {zl(d['bag_fee'])} za bagaż" if d.get("bag_fee") else ""),
+                  zl(d["current_price"]), f"−{d['discount_pct']:.0f}%")
+                for d in best], f"Najlepsze okazje, {day(as_of)}").quantize(colors=64).save(out / "najlepsze-okazje.png", optimize=True)
     for path, html in {
         "/ten-sam-lot": render_same_flight(rows, as_of),
         "/kupic-czy-czekac": render_wait(*wait, as_of),
         **trip_pages(rows, as_of),
+        "/najlepsze-okazje": render_best(best, as_of),
     }.items():
         (out / f"{path[1:]}.html").write_text(html, encoding="utf-8")
         paths.append(path)

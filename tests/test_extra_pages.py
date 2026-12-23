@@ -82,3 +82,16 @@ def test_wait_page_hides_small_samples():
     assert "Na 100 takich lotów 50 staniało" in html and "Za mało lotów, żeby coś powiedzieć (29)" in html
     assert "<title>1 dzień przed wylotem: r.pl 52%</title>" in html
     assert "za mało lotów, które obserwowaliśmy" in extra_pages.render_wait([], [], AS_OF)
+
+
+def test_best_deals_one_per_destination_not_too_soon():
+    def deal(off: float, dest: str, out: date) -> dict:
+        return {"flight_key": f"r_pl|KTW|{dest}|{out}", "operator": "r_pl", "origin_name": "Katowice", "dest_iata": dest, "dest_name": dest,
+                "outbound_date": out.isoformat(), "return_date": (out + timedelta(days=7)).isoformat(), "stay_days": 7,
+                "discount_pct": off, "current_price": 1000.0, "baseline_used": 2000.0, "bag_fee": 0}
+    soon, later = AS_OF + timedelta(days=2), AS_OF + timedelta(days=3)
+    deals = [deal(20, "HRG", later), deal(60, "HRG", soon), deal(30, "HRG", later), deal(25, "SSH", later)]
+    best = extra_pages.best_deals({"deals": deals}, AS_OF)
+    assert [(d["dest_iata"], d["discount_pct"]) for d in best] == [("HRG", 30), ("SSH", 25)]
+    assert f'href="/#lot-r_pl_KTW_HRG_{later}"' in extra_pages.render_best(best, AS_OF)
+    assert "Dziś nie ma okazji" in extra_pages.render_best([], AS_OF)

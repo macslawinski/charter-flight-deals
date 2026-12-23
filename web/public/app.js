@@ -2,6 +2,7 @@
 // All data goes into the DOM via textContent, never innerHTML.
 
 import { d, dayMonth, days, el, money, num, pct, plural, recall, remember } from "./lib.js";
+import { showWatched, watchButton } from "./watch.js";
 
 const CONFIG = {
   donateUrl: null,          // e.g. "https://buycoffee.to/<name>"; the link stays hidden while null
@@ -400,6 +401,8 @@ function stripParts(deal, data) {
         ? `+ ${money(deal.bag_fee)} za bagaż rejestrowany: ${op.name} dolicza go przy rezerwacji` : "bagaż rejestrowany w cenie"),
       href ? el("a", { class: "cta", href, rel: "noopener", target: "_blank" },
         direct ? `Ten lot na ${op.name}` : `Szukaj na ${op.name}`) : null,
+      deal.route_slug ? watchButton({ slug: deal.route_slug, name: `${deal.origin_name} – ${deal.dest_name}`,
+        out: deal.outbound_date, ret: deal.return_date, op: deal.operator, price: deal.current_price }) : null,
       shareButton(deal))];
 }
 
@@ -732,6 +735,7 @@ function setupDonate() {
 
 async function main() {
   setupDonate();
+  showWatched($("#watched"));
   try {
     const data = await load();
     stat = STAT_WORDS[data.params.baseline_stat] ?? STAT_WORDS.avg;

@@ -18,6 +18,9 @@
   <link rel="stylesheet" href="https://fonts.bunny.net/css?family=atkinson-hyperlegible:400,700&display=swap">
   <link rel="stylesheet" href="styles.css">
   <link rel="alternate" type="application/rss+xml" title="Czarterowe okazje" href="/feed.xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/icon-192.png">
   <script type="module" src="app.js"></script>
   <script defer src="/_vercel/insights/script.js"></script>
 </head>
@@ -52,6 +55,12 @@
 
   <section class="status" aria-live="polite" id="status">
     <p class="status-loading">Wczytuję dane…</p>
+  </section>
+
+  <section class="method watched" id="watched" aria-live="polite" hidden>
+    <h2>Obserwujesz</h2>
+    <ul></ul>
+    <p class="meta">Tę listę widać tylko w tej przeglądarce. Porównujemy dzisiejszą cenę z ceną z dnia, w którym zaczęto obserwować lot.</p>
   </section>
 
   <main id="deals" tabindex="-1">

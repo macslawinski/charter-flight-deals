@@ -2,6 +2,7 @@
 // {as_of, ops, flights: [[outbound, return, operator, price, is_deal, url], ...]}. textContent only.
 
 import { d, dayMonth as shortFmt, days, el, money, zl } from "./lib.js";
+import { watchButton } from "./watch.js";
 
 const monthFmt = new Intl.DateTimeFormat("pl-PL", { month: "long", year: "numeric" });
 const dayFmt = new Intl.DateTimeFormat("pl-PL", { weekday: "long", day: "numeric", month: "long" });
@@ -9,6 +10,7 @@ const iso = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2,
 
 function main() {
   const data = JSON.parse(document.getElementById("route-data").textContent);
+  const slug = location.pathname.split("/").pop().replace(/\.html$/, "");
   const byDay = new Map();
   for (const [out, ret, op, price, deal, url] of data.flights) {
     if (!byDay.has(out)) byDay.set(out, []);
@@ -24,6 +26,7 @@ function main() {
   const months = [...new Set([...byDay.keys()].map((k) => k.slice(0, 7)))].sort();
   let mi = 0;
   const root = document.getElementById("calendar");
+  root.before(el("p", {}, watchButton({ slug, name: data.name, price: Math.min(...data.flights.map((f) => f[3])) }, "Obserwuj całą trasę")));
   const detail = el("div", { class: "cal-detail", "aria-live": "polite" });
 
   const showDay = (key) => {
@@ -37,7 +40,9 @@ function main() {
           el("span", {}, f.ret ? `powrót ${shortFmt.format(d(f.ret))}, ${days(stay)}` : "w jedną stronę"),
           f.url ? el("a", { href: f.url, rel: "noopener", target: "_blank" }, name) : el("span", {}, name),
           el("b", {}, money(f.price)),
-          f.deal ? el("span", { class: "badge" }, "okazja") : null);
+          data.bag[f.op] ? el("span", { class: "meta" }, `+ ${money(data.bag[f.op])} za bagaż`) : null,
+          f.deal ? el("span", { class: "badge" }, "okazja") : null,
+          watchButton({ slug, name: data.name, out: f.out, ret: f.ret, op: f.op, price: f.price }));
       })));
   };
 

@@ -67,7 +67,7 @@ def stay(n: int | None) -> str:
 
 
 def page(title: str, description: str, canonical: str, body: str, scripts: str = "",
-         image: str = "/og.png") -> str:
+         image: str = "/og.png", feed: str = "/feed.xml") -> str:
     return f"""<!doctype html>
 <html lang="pl">
 <head>
@@ -85,7 +85,10 @@ def page(title: str, description: str, canonical: str, body: str, scripts: str =
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="{escape(title)}">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="alternate" type="application/rss+xml" title="Czarterowe okazje" href="/feed.xml">
+  <link rel="alternate" type="application/rss+xml" title="Czarterowe okazje" href="{feed}">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/icon-192.png">
   <link rel="preconnect" href="https://fonts.bunny.net">
   <link rel="stylesheet" href="https://fonts.bunny.net/css?family=atkinson-hyperlegible:400,700&display=swap">
   <link rel="stylesheet" href="/styles.css">

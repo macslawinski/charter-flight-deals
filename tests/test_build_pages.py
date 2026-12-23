@@ -66,6 +66,7 @@ def test_build_writes_pages_index_feed_sitemap(tmp_path):
                "params": {"discount_threshold": 0.15},
                "deals": [{"flight_key": "r_pl|KTW|HRG|2027-01-10|2027-01-17|ENT1/ENT2", "as_of": "2026-12-04",
                           "deal_since": "2026-12-03", "origin_name": "Katowice", "dest_name": "Hurghada",
+                          "origin_iata": "KTW", "dest_iata": "HRG",
                           "current_price": 999.0, "discount_pct": 20.4, "outbound_date": "2027-01-10",
                           "return_date": "2027-01-17", "stay_days": 7, "operator": "r_pl",
                           "baseline_used": 1255.0, "baseline_flights": 9}]}
@@ -83,13 +84,19 @@ def test_build_writes_pages_index_feed_sitemap(tmp_path):
     [item] = rss.iter("item")
     assert item.findtext("title") == "Katowice – Hurghada za 999 zł (−20%)"
     assert item.findtext("link", "").endswith("#lot-r_pl_KTW_HRG_2027-01-10_2027-01-17_ENT1_ENT2")
+    feeds = {f: ET.parse(tmp_path / f).getroot() for f in ("loty-z/katowice.xml", "loty-do/hurghada-hrg.xml", "loty-do/szarm-el-szejk-ssh.xml")}
+    assert [len(list(f.iter("item"))) for f in feeds.values()] == [1, 1, 0]
+    assert feeds["loty-z/katowice.xml"].findtext("channel/title") == "Czarterowe okazje z Katowic"
+    with Image.open(tmp_path / "najlepsze-okazje.png") as img:
+        assert img.size == (1200, 630)
     sitemap = ET.parse(tmp_path / "sitemap.xml").getroot()
-    assert len(list(sitemap)) == 11  # home, index, 2 routes, 1 origin hub, 2 destination hubs, 4 extra pages
+    assert len(list(sitemap)) == 12  # home, index, 2 routes, 1 origin hub, 2 destination hubs, 5 extra pages
     assert (tmp_path / "ten-sam-lot.html").exists()
     hub = (tmp_path / "loty-z" / "katowice.html").read_text(encoding="utf-8")
     assert "<h1>Loty czarterowe z Katowic</h1>" in hub and "2 kierunki" in hub
     assert (tmp_path / "loty-do" / "szarm-el-szejk-ssh.html").exists()
     route = (tmp_path / "trasy" / "katowice-hurghada-hrg.html").read_text(encoding="utf-8")
+    assert json.loads(route_data(route))["name"] == "Katowice – Hurghada"  # used by the watch list
     assert "Inne kierunki z Katowic" in route and 'href="/trasy/katowice-szarm-el-szejk-ssh"' in route
     m = re.search(r'<script type="application/ld\+json">(.*?)</script>', route)
     assert m and json.loads(m[1])["itemListElement"][1]["item"].endswith("/loty-z/katowice")
