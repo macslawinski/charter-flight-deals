@@ -228,3 +228,41 @@ def test_archive_applies_todays_own_drop_rule_to_pre_018_rows(db):  # noqa: F811
     archived = {a["flight_key"] for a in export_deals.build_payload(
         db, datetime(2027, 1, 16, 12, tzinfo=UTC))["archive"]["deals"]}
     assert keys[0] in archived and keys[1] not in archived
+
+
+def test_deal_carries_leave_days_and_lowest_earlier_price(db):  # noqa: F811
+    keys = [flight(db, i) for i in range(6)]
+    for k in keys:
+        history(db, k, 1600)
+        price(db, k, D, 1600)
+    price(db, keys[0], D - timedelta(days=50), 1200)  # older than the 30-day window, still counts
+    db.execute("update price_snapshots set price_last = 1249 where flight_key = %s and "
+               "snapshot_date = %s", (keys[0], D))
+    db.execute("select refresh_deals(%s)", (D,))
+    payload = export_deals.build_payload(db, datetime(2027, 1, 15, 12, tzinfo=UTC))
+    [d] = [d for d in payload["deals"] if d["flight_key"] == keys[0]]
+    assert (d["lowest_before"], d["tracked_since"]) == (1200.0, (D - timedelta(days=50)).isoformat())
+    assert d["leave_days"] == 6  # Wed 10 March - Wed 17 March 2027
+    assert {"iata": "XXO", "name": "XXO"} in payload["origins"]
+
+
+def test_after_deal_counts_outcomes_and_ignores_days_without_a_crawl(db):  # noqa: F811
+    keys = [flight(db, i) for i in range(6)]
+    for k in keys:
+        history(db, k, 1600)
+        price(db, k, D, 1600)
+    db.execute("update price_snapshots set price_last = 1249 where flight_key = any(%s) and "
+               "snapshot_date = %s", (keys[:4], D))
+    db.execute("select refresh_deals(%s)", (D,))
+
+    def after(as_of):
+        db.execute("delete from price_snapshots where snapshot_date > %s", (as_of,))
+        rows = export_deals.build_payload(db, datetime(2027, 2, 1, tzinfo=UTC))["after_deal"]
+        return [r for r in rows if r["operator"] == "test"]
+
+    price(db, keys[5], D + timedelta(days=4), 1600)  # nothing collected on day 3
+    assert after(D + timedelta(days=4)) == []
+    for k, p in zip(keys[:3], (1249, 1300, 1100), strict=True):  # keys[3] is gone
+        price(db, k, D + timedelta(days=3), p)
+    assert after(D + timedelta(days=3)) == [
+        {"operator": "test", "days": 3, "n": 4, "gone": 1, "dearer": 1, "same": 1, "cheaper": 1}]

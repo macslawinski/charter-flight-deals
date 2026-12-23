@@ -52,6 +52,12 @@
   </section>
 
   <main id="deals" tabindex="-1">
+    <fieldset class="segmented" id="lead" hidden>
+      <legend>Kiedy chcesz lecieć?</legend>
+      <label><input type="radio" name="lead" value="" checked><span>Kiedykolwiek <small id="lead-all"></small></span></label>
+      <label><input type="radio" name="lead" value="zaraz"><span>Mogę lecieć zaraz: do 14 dni <small id="lead-soon"></small></span></label>
+      <label><input type="radio" name="lead" value="pozniej"><span>Potrzebuję czasu: za 15+ dni <small id="lead-later"></small></span></label>
+    </fieldset>
     <div class="toolbar" id="toolbar" hidden>
       <label>Wylot z
         <select id="origin"><option value="">wszystkie</option></select>
@@ -62,18 +68,21 @@
       <label>Miesiąc wylotu
         <select id="month"><option value="">każdy</option></select>
       </label>
-      <label>Termin wylotu
-        <select id="lead">
-          <option value="">dowolny</option>
-          <option value="later">za 14+ dni</option>
-        </select>
-      </label>
       <label>Pobyt
         <select id="stay">
           <option value="">dowolny</option>
           <option value="0-6">do 6 dni</option>
           <option value="7-9">7–9 dni</option>
           <option value="10-999">10+ dni</option>
+        </select>
+      </label>
+      <label>Dni urlopu
+        <select id="leave">
+          <option value="">dowolnie</option>
+          <option value="4">do 4 dni</option>
+          <option value="5">do 5 dni</option>
+          <option value="6">do 6 dni</option>
+          <option value="8">do 8 dni</option>
         </select>
       </label>
       <label>Cena do (zł)
@@ -88,7 +97,7 @@
         </select>
       </label>
     </div>
-    <p class="empty" id="empty" hidden>Żadna okazja nie pasuje do tych filtrów. <button type="button" class="link-btn" id="reset">Pokaż wszystkie</button></p>
+    <p class="found" id="found" aria-live="polite" hidden><span id="found-text"></span> <button type="button" class="link-btn" id="reset">Wyczyść filtry</button></p>
     <ol class="strips" id="list"></ol>
     <nav class="pager" id="pager" aria-label="Strony okazji" hidden></nav>
   </main>
@@ -145,6 +154,10 @@
     <dl class="faq">
       <div><dt>Dlaczego u organizatora cena jest inna?</dt>
       <dd>Ceny sprawdzamy kilka razy dziennie, a biura zmieniają je częściej. Podajemy cenę za jedną osobę dorosłą, w obie strony, z bagażem takim, jaki jest w ofercie biura. Przy dzieciach lub kilku osobach cena za osobę może być inna. Zawsze sprawdź cenę przed zakupem.</dd></div>
+      <div><dt>Jak liczycie dni urlopu?</dt>
+      <dd>To dni od poniedziałku do piątku od wylotu do powrotu, bez świąt. Liczymy też dzień wylotu i dzień powrotu, bo nie znamy godzin lotów. Jeśli lecisz wieczorem albo wracasz rano, możesz potrzebować mniej.</dd></div>
+      <div><dt>Czy pamiętacie moje filtry?</dt>
+      <dd>Zapisuje je tylko Twoja przeglądarka, na tym urządzeniu. Są też w adresie strony, więc możesz komuś wysłać link z gotowym wyborem.</dd></div>
       <div><dt>Skąd macie ceny?</dt>
       <dd>Z publicznych wyszukiwarek biletów czarterowych na stronach biur: r.pl, itaka.pl, tui.pl, exim.pl i anextour.com.pl. Nie sprzedajemy biletów i nie pośredniczymy w rezerwacji.</dd></div>
       <div><dt>Czy biura płacą za pokazanie okazji?</dt>
