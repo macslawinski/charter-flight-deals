@@ -142,3 +142,45 @@ max_requests_per_run = 60   # horizon_days + details + retries
 [sources.r_pl_lm.payload]
 birth_dates = ["1990-01-01", "1990-01-01"]  # prices are per person for 2 adults in one room
 horizon_days = 28           # 14 days on the page + the days before that build an offer's history
+
+# More last-minute packages (2026-12-23), one module each: ingest/sources/<name>.py. `enabled` only
+# lets them run by hand. Production runs the ones named in the GitHub repository variable
+# LAST_MINUTE_SOURCES (unset = none): see the skill last-minute-providers.
+# robots.txt of all three allows these addresses (checked 2026-12-23).
+[sources.itaka_lm]
+operator = "itaka_lm"
+enabled = true
+method = "GET"
+url = "https://www.itaka.pl/last-minute/tanie/"
+max_requests_per_run = 120
+
+[sources.itaka_lm.payload]
+horizon_days = 21           # 14 days on the page + 7 days of history before that
+
+[sources.exim_lm]
+operator = "exim_lm"
+enabled = true
+method = "GET"
+url = "https://www.exim.pl/api/searchapi/getsearchresult"
+headers = { "Accept" = "application/json" }
+max_requests_per_run = 40   # one per day + retries
+
+[sources.exim_lm.payload]
+horizon_days = 21
+nights = 7
+airports = "4401|1149|1862|1825|4382|4378|2854|3095|3850|4380|4381|3911"  # the site's "all Polish airports"
+# Egypt (3) and Tunisia: Exim's only charter countries this winter. Summer adds more (Turkey, Greece,
+# Bulgaria, Albania): the same request without `d` lists countries with their destinationIds.
+destinations = "64419|64420|64425|63252"
+
+[sources.sunfun_lm]
+operator = "sunfun_lm"
+enabled = true
+method = "POST"
+url = "https://www.sunfun.pl/graphql"
+headers = { "Accept" = "application/json" }
+max_requests_per_run = 200
+
+[sources.sunfun_lm.payload]
+horizon_days = 21
+nights = 7

@@ -63,6 +63,7 @@ def test_last_minute_deals_only_for_the_day_shown(db):  # noqa: F811
         (D.isoformat(), "Hotel", 800.0)]
     s = lm["status"]
     assert (s["last_snapshot_date"], s["offers"], s["max_days"]) == (D.isoformat(), 1, 14)
+    assert s["operators"] == ["p"] and lm["deals"][0]["operator"] == "p"
     assert s["history_days"] >= 7
 
 

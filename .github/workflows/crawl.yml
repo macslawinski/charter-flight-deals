@@ -12,6 +12,10 @@ on:
         description: "Job timeout in minutes"
         type: number
         default: 10
+      flights:
+        description: "false = the operator is here only for its last-minute packages"
+        type: boolean
+        default: true
 
 jobs:
   crawl:
@@ -26,6 +30,16 @@ jobs:
           cache-dependency-path: pyproject.toml
       - run: pip install -e .
       - run: python -m ingest.run --source "$SOURCE"
+        id: flights
+        if: ${{ inputs.flights }}
+        continue-on-error: true
+        env:
+          SOURCE: ${{ inputs.source }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # Last-minute packages of the same site: only when the repository variable LAST_MINUTE_SOURCES
+      # names this operator (unset = off) and the flights crawl was clean (a 403 must stop everything).
+      - run: python -m ingest.last_minute --source "${SOURCE}_lm"
+        if: ${{ steps.flights.outcome != 'failure' && contains(vars.LAST_MINUTE_SOURCES, inputs.source) }}
         continue-on-error: true
         env:
           SOURCE: ${{ inputs.source }}

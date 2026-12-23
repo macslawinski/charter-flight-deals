@@ -1,0 +1,733 @@
+{
+ "itaka_lm": {
+  "bundle_version": 1,
+  "operator": "itaka_lm",
+  "passengers": 2,
+  "fetched_for": "2026-12-23",
+  "truncated": false,
+  "fetch_error": null,
+  "days": {
+   "2027-01-07": [
+    {
+     "supplierObjectId": "DJEEDEN",
+     "currency": "PLN",
+     "duration": {
+      "days": 8,
+      "nights": 7
+     },
+     "participantGroups": [
+      {
+       "price": 239800,
+       "rateId": "CgVJdGFrYRIEVklUWBoDUExOIgdESkVFREVOKAQ6BEwzNTdCBgiAq/vZBkoGCICgoNoGUAJiBQoDS1RXagUKA0RKRXIDCgExegUKA0RKRYIBBQoDS1RXigEDCgExkgEGCICr+9kGmgEGCICgoNoGogEFCgNEQkyqAQMKAUHiAQkKB1Jlc2FiZWXqAQkKB1Jlc2FiZWXyAQkKB1Jlc2FiZWU=",
+       "priceCatalogCode": "L357",
+       "omnibusFirstAdultPrice": 139900,
+       "promotions": [
+        {
+         "value": "LastMinute",
+         "title": "Last Minute",
+         "hideLabel": false
+        }
+       ],
+       "participants": [
+        {
+         "price": 119900,
+         "baseCatalogPrice": 319900,
+         "type": "adult",
+         "birthDate": "1996-01-01",
+         "ageOnReturnDay": 31,
+         "additionalPayments": [
+          {
+           "type": "TFG",
+           "amount": 1500
+          },
+          {
+           "type": "TFP",
+           "amount": 1500
+          }
+         ]
+        },
+        {
+         "price": 119900,
+         "baseCatalogPrice": 319900,
+         "type": "adult",
+         "birthDate": "1996-01-01",
+         "ageOnReturnDay": 31,
+         "additionalPayments": [
+          {
+           "type": "TFG",
+           "amount": 1500
+          },
+          {
+           "type": "TFP",
+           "amount": 1500
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "segments": [
+      {
+       "__typename": "TransportSegment",
+       "isExternal": false,
+       "type": "flight",
+       "beginDate": "2027-01-07",
+       "beginTime": "01:10:00+01:00",
+       "endDate": "2027-01-07",
+       "endTime": "04:15:00+01:00",
+       "departure": {
+        "title": "Katowice"
+       },
+       "destination": {
+        "title": "Djerba"
+       },
+       "otherFlightClassAvailable": false,
+       "airplaneType": null
+      },
+      {
+       "__typename": "MultiRoomAccommodationSegment",
+       "isExternal": false,
+       "type": "hotel",
+       "beginDate": "2027-01-07",
+       "endDate": "2027-01-14",
+       "participantGroups": [
+        {
+         "objectType": null,
+         "meal": {
+          "id": "A",
+          "title": "All inclusive"
+         },
+         "mealGroup": {
+          "id": "A",
+          "title": "All inclusive"
+         },
+         "supplierMeal": {
+          "id": "A",
+          "title": "A"
+         },
+         "room": {
+          "id": "DBL",
+          "title": "Pokój 2 os."
+         },
+         "baseRoomCode": null
+        }
+       ],
+       "content": {
+        "title": "Hotel Eden Stars",
+        "geographicalIdentifiers": [
+         {
+          "id": "tunezja",
+          "title": "Tunezja",
+          "type": "country",
+          "parentId": null,
+          "startingDestination": true
+         },
+         {
+          "id": "zarzis",
+          "title": "Zarzis",
+          "type": "province",
+          "parentId": "tunezja",
+          "startingDestination": false
+         }
+        ]
+       }
+      },
+      {
+       "__typename": "TransportSegment",
+       "isExternal": false,
+       "type": "flight",
+       "beginDate": "2027-01-14",
+       "beginTime": "05:15:00+01:00",
+       "endDate": "2027-01-14",
+       "endTime": "08:15:00+01:00",
+       "departure": {
+        "title": "Djerba"
+       },
+       "destination": {
+        "title": "Katowice"
+       },
+       "otherFlightClassAvailable": false,
+       "airplaneType": null
+      }
+     ],
+     "url": "/wczasy/tunezja/zarzis/hotel-eden-stars,DJEEDEN/?id%5B0%5D=CgVJdGFrYRIEVklUWBoDUExOIgdESkVFREVOKAQ6BEwzNTdCBgiAq%2FvZBkoGCICgoNoGUAJiBQoDS1RXagUKA0RKRXIDCgExegUKA0RKRYIBBQoDS1RXigEDCgExkgEGCICr%2B9kGmgEGCICgoNoGogEFCgNEQkyqAQMKAUHiAQkKB1Jlc2FiZWXqAQkKB1Jlc2FiZWXyAQkKB1Jlc2FiZWU%3D&adults%5B0%5D=2"
+    },
+    {
+     "supplierObjectId": "DJEBLUE",
+     "currency": "PLN",
+     "duration": {
+      "days": 8,
+      "nights": 7
+     },
+     "participantGroups": [
+      {
+       "price": 259800,
+       "rateId": "CgVJdGFrYRIEVklUWBoDUExOIgdESkVCTFVFKAQ6BEwzNTJCBgiAq/vZBkoGCICgoNoGUAJiBQoDS1RXagUKA0RKRXIDCgExegUKA0RKRYIBBQoDS1RXigEDCgExkgEGCICr+9kGmgEGCICgoNoGogEFCgNEQkyqAQMKAUHiAQkKB1Jlc2FiZWXqAQkKB1Jlc2FiZWXyAQkKB1Jlc2FiZWU=",
+       "priceCatalogCode": "L352",
+       "omnibusFirstAdultPrice": 149900,
+       "promotions": [
+        {
+         "value": "LastMinute",
+         "title": "Last Minute",
+         "hideLabel": false
+        }
+       ],
+       "participants": [
+        {
+         "price": 129900,
+         "baseCatalogPrice": 324900,
+         "type": "adult",
+         "birthDate": "1996-01-01",
+         "ageOnReturnDay": 31,
+         "additionalPayments": [
+          {
+           "type": "TFG",
+           "amount": 1500
+          },
+          {
+           "type": "TFP",
+           "amount": 1500
+          }
+         ]
+        },
+        {
+         "price": 129900,
+         "baseCatalogPrice": 324900,
+         "type": "adult",
+         "birthDate": "1996-01-01",
+         "ageOnReturnDay": 31,
+         "additionalPayments": [
+          {
+           "type": "TFG",
+           "amount": 1500
+          },
+          {
+           "type": "TFP",
+           "amount": 1500
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "segments": [
+      {
+       "__typename": "TransportSegment",
+       "isExternal": false,
+       "type": "flight",
+       "beginDate": "2027-01-07",
+       "beginTime": "01:10:00+01:00",
+       "endDate": "2027-01-07",
+       "endTime": "04:15:00+01:00",
+       "departure": {
+        "title": "Katowice"
+       },
+       "destination": {
+        "title": "Djerba"
+       },
+       "otherFlightClassAvailable": false,
+       "airplaneType": null
+      },
+      {
+       "__typename": "MultiRoomAccommodationSegment",
+       "isExternal": false,
+       "type": "hotel",
+       "beginDate": "2027-01-07",
+       "endDate": "2027-01-14",
+       "participantGroups": [
+        {
+         "objectType": null,
+         "meal": {
+          "id": "A",
+          "title": "All inclusive"
+         },
+         "mealGroup": {
+          "id": "A",
+          "title": "All inclusive"
+         },
+         "supplierMeal": {
+          "id": "A",
+          "title": "A"
+         },
+         "room": {
+          "id": "DBL",
+          "title": "Pokój 2 os."
+         },
+         "baseRoomCode": null
+        }
+       ],
+       "content": {
+        "title": "Hotel Vincci Safira Palms",
+        "geographicalIdentifiers": [
+         {
+          "id": "tunezja",
+          "title": "Tunezja",
+          "type": "country",
+          "parentId": null,
+          "startingDestination": true
+         },
+         {
+          "id": "zarzis",
+          "title": "Zarzis",
+          "type": "province",
+          "parentId": "tunezja",
+          "startingDestination": false
+         }
+        ]
+       }
+      },
+      {
+       "__typename": "TransportSegment",
+       "isExternal": false,
+       "type": "flight",
+       "beginDate": "2027-01-14",
+       "beginTime": "05:15:00+01:00",
+       "endDate": "2027-01-14",
+       "endTime": "08:15:00+01:00",
+       "departure": {
+        "title": "Djerba"
+       },
+       "destination": {
+        "title": "Katowice"
+       },
+       "otherFlightClassAvailable": false,
+       "airplaneType": null
+      }
+     ],
+     "url": "/wczasy/tunezja/zarzis/hotel-vincci-safira-palms,DJEBLUE/?id%5B0%5D=CgVJdGFrYRIEVklUWBoDUExOIgdESkVCTFVFKAQ6BEwzNTJCBgiAq%2FvZBkoGCICgoNoGUAJiBQoDS1RXagUKA0RKRXIDCgExegUKA0RKRYIBBQoDS1RXigEDCgExkgEGCICr%2B9kGmgEGCICgoNoGogEFCgNEQkyqAQMKAUHiAQkKB1Jlc2FiZWXqAQkKB1Jlc2FiZWXyAQkKB1Jlc2FiZWU%3D&adults%5B0%5D=2"
+    }
+   ],
+   "2026-12-28": [
+    {
+     "supplierObjectId": "XITSYWE",
+     "currency": "PLN",
+     "duration": {
+      "days": 7,
+      "nights": 4
+     },
+     "participantGroups": [
+      {
+       "price": 563600,
+       "rateId": "CgVJdGFrYRIEVklUWBoDUExOIgdYSVRTWVdFKAY6BEwzNTdCBgiAzcbZBkoGCICf5tkGUANaCQoHWElUU1lXRWIFCgNQUjFqBQoDWElUegUKA1hJVIIBBQoDUFIxkgEGCIDwy9kGmgEGCID84NkGogEFCgNEQkyqAQMKAUjiAQkKB1Jlc2FiZWXqAQkKB1Jlc2FiZWXyAQkKB1Jlc2FiZWU=",
+       "priceCatalogCode": "L357",
+       "omnibusFirstAdultPrice": null,
+       "promotions": [
+        {
+         "value": "LastMinute",
+         "title": "Last Minute",
+         "hideLabel": false
+        }
+       ],
+       "participants": [
+        {
+         "price": 281800,
+         "baseCatalogPrice": 386800,
+         "type": "adult",
+         "birthDate": "1996-01-01",
+         "ageOnReturnDay": 31,
+         "additionalPayments": [
+          {
+           "type": "TFG",
+           "amount": 1000
+          },
+          {
+           "type": "TFP",
+           "amount": 1000
+          }
+         ]
+        },
+        {
+         "price": 281800,
+         "baseCatalogPrice": 386800,
+         "type": "adult",
+         "birthDate": "1996-01-01",
+         "ageOnReturnDay": 31,
+         "additionalPayments": [
+          {
+           "type": "TFG",
+           "amount": 1000
+          },
+          {
+           "type": "TFP",
+           "amount": 1000
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "segments": [
+      {
+       "__typename": "TransportSegment",
+       "isExternal": false,
+       "type": "bus",
+       "beginDate": "2026-12-28",
+       "beginTime": "18:30:00+01:00",
+       "endDate": "2026-12-29",
+       "endTime": null,
+       "departure": {
+        "title": "Prudnik"
+       },
+       "destination": {
+        "title": "XIT"
+       },
+       "otherFlightClassAvailable": false,
+       "airplaneType": null
+      },
+      {
+       "__typename": "MultiRoomAccommodationSegment",
+       "isExternal": false,
+       "type": "trip",
+       "beginDate": "2026-12-29",
+       "endDate": "2027-01-02",
+       "participantGroups": [
+        {
+         "objectType": null,
+         "meal": {
+          "id": "H",
+          "title": "2 posiłki"
+         },
+         "mealGroup": {
+          "id": "H",
+          "title": "2 posiłki"
+         },
+         "supplierMeal": {
+          "id": "H",
+          "title": "H"
+         },
+         "room": {
+          "id": "DBL",
+          "title": "Pokój 2 os."
+         },
+         "baseRoomCode": null
+        }
+       ],
+       "content": {
+        "title": "Sylwester w Wenecji",
+        "geographicalIdentifiers": [
+         {
+          "id": "wlochy",
+          "title": "Włochy",
+          "type": "country",
+          "parentId": null,
+          "startingDestination": true
+         },
+         {
+          "id": "wenecja",
+          "title": "Wenecja",
+          "type": "province",
+          "parentId": "wlochy",
+          "startingDestination": false
+         }
+        ]
+       }
+      },
+      {
+       "__typename": "TransportSegment",
+       "isExternal": false,
+       "type": "bus",
+       "beginDate": "2027-01-02",
+       "beginTime": null,
+       "endDate": "2027-01-03",
+       "endTime": null,
+       "departure": {
+        "title": "XIT"
+       },
+       "destination": {
+        "title": "Prudnik"
+       },
+       "otherFlightClassAvailable": false,
+       "airplaneType": null
+      }
+     ],
+     "url": "/wycieczki/wlochy/wenecja/sylwester-w-wenecji,XITSYWE/?id=CgVJdGFrYRIEVklUWBoDUExOIgdYSVRTWVdFKAY6BEwzNTdCBgiAzcbZBkoGCICf5tkGUANaCQoHWElUU1lXRWIFCgNQUjFqBQoDWElUegUKA1hJVIIBBQoDUFIxkgEGCIDwy9kGmgEGCID84NkGogEFCgNEQkyqAQMKAUjiAQkKB1Jlc2FiZWXqAQkKB1Jlc2FiZWXyAQkKB1Jlc2FiZWU%253D&participants%5B0%5D%5Badults%5D=2"
+    }
+   ]
+  }
+ },
+ "exim_lm": {
+  "bundle_version": 1,
+  "operator": "exim_lm",
+  "passengers": 2,
+  "fetched_for": "2026-12-23",
+  "truncated": false,
+  "fetch_error": null,
+  "days": {
+   "2026-12-31": {
+    "count": 3,
+    "tours": [
+     {
+      "hotel": {
+       "id": 422817,
+       "name": "DJERBA SUN BEACH EX SUN CLUB",
+       "breadcrumbs": {
+        "country": "Tunezja",
+        "countryDetail": null,
+        "destination": "Djerba",
+        "destinationDetail": null,
+        "area": "Midoun",
+        "areaDetail": null
+       }
+      },
+      "detailUrl": "/kierunki/tunezja/djerba/midnoun/djerba-sun-beach?KEY=MjIwMzE4MHwzMjIxMzQzMDQ1fDEyOTAyNDk%3D&DS=1024&GIATA=3986&D=64419%7C64420%7C64425%7C63252&HID=422817&MT=5&DI=GT06-AI&NN=7&MNN=7&NNM=7&DF=2026-12-31%7C2027-01-07&RD=2027-01-07&DD=2026-12-31&ERM=0&AC1=2&KC1=0&IC1=0&TO=1862&TT=1&PID=422817&DPR=EXIM+TOURS+POLAND&ILM=0&IFM=0&PC=7-2026-12-31&IFC=Qkp8NzYzMnwyMDI3LTAxLTA3VDA4OjMw&OFC=Qkp8NzYzM3wyMDI2LTEyLTMxVDEyOjMw",
+      "tour": {
+       "date": {
+        "from": "2026-12-31",
+        "to": "2027-01-07"
+       },
+       "daysCount": 8,
+       "nightsCount": 7,
+       "price": {
+        "deposit": 0.0,
+        "discount": 0.0,
+        "adultPrice": 2189.0,
+        "total": 4378.0,
+        "currencyCode": "PLN",
+        "lowestPrice": null,
+        "discountPill": ""
+       },
+       "isLastMinute": true,
+       "rooms": [
+        {
+         "name": "DBL Standard",
+         "meal": "All inclusive",
+         "mealId": 5
+        }
+       ],
+       "segments": [
+        {
+         "airport": {
+          "from": "Katowice",
+          "fromId": 1862,
+          "fromIATA": "KTW",
+          "to": "Djerba",
+          "toIATA": "DJE",
+          "toId": 0
+         },
+         "date": {
+          "from": "2026-12-31T12:30",
+          "to": "2026-12-31T15:30"
+         },
+         "airlineName": "Nouvel Air",
+         "flightNumber": "7633",
+         "airlineCode": "BJ",
+         "note": null,
+         "flightCode": "",
+         "flightName": null,
+         "flightType": "samolot czarterowy"
+        }
+       ]
+      }
+     },
+     {
+      "hotel": {
+       "id": 422278,
+       "name": "JAZ AQUAMARINE",
+       "breadcrumbs": {
+        "country": "Egipt",
+        "countryDetail": null,
+        "destination": "Hurghada",
+        "destinationDetail": null,
+        "area": "Hurghada",
+        "areaDetail": null
+       }
+      },
+      "detailUrl": "/kierunki/egipt/hurghada/hurghada/jaz-aquamarine?KEY=MjIzMTIxOXwzMjIxNTA5NDIxfDEyODY5MjM%3D&DS=1024&GIATA=102481&D=64419%7C64420%7C64425%7C63252&HID=422278&MT=5&DI=GT06-AI&NN=7&MNN=7&NNM=7&DF=2026-12-31%7C2027-01-07&RD=2027-01-07&DD=2026-12-31&ERM=0&AC1=2&KC1=0&IC1=0&TO=1862&TT=1&PID=422278&DPR=EXIM+TOURS+POLAND&ILM=0&IFM=0&PC=7-2026-12-31&IFC=U018MzAyM3wyMDI3LTAxLTA3VDE1OjAw&OFC=U018MzAyNHwyMDI2LTEyLTMxVDAxOjQ1",
+      "tour": {
+       "date": {
+        "from": "2026-12-31",
+        "to": "2027-01-07"
+       },
+       "daysCount": 8,
+       "nightsCount": 7,
+       "price": {
+        "deposit": 0.0,
+        "discount": 0.0,
+        "adultPrice": 5059.0,
+        "total": 10118.0,
+        "currencyCode": "PLN",
+        "lowestPrice": null,
+        "discountPill": ""
+       },
+       "isLastMinute": true,
+       "rooms": [
+        {
+         "name": "SUPERIOR GARDEN VIEW DOUBLE ROOM Superior",
+         "meal": "All inclusive",
+         "mealId": 5
+        }
+       ],
+       "segments": [
+        {
+         "airport": {
+          "from": "Katowice",
+          "fromId": 1862,
+          "fromIATA": "KTW",
+          "to": "Hurghada",
+          "toIATA": "HRG",
+          "toId": 0
+         },
+         "date": {
+          "from": "2026-12-31T01:45",
+          "to": "2026-12-31T06:45"
+         },
+         "airlineName": "Air Cairo",
+         "flightNumber": "3024",
+         "airlineCode": "SM",
+         "note": null,
+         "flightCode": "",
+         "flightName": null,
+         "flightType": "samolot czarterowy"
+        }
+       ]
+      }
+     },
+     {
+      "hotel": {
+       "id": 422382,
+       "name": "AMARINA JANNAH RESORT & AQUAPARK",
+       "breadcrumbs": {
+        "country": "Egipt",
+        "countryDetail": null,
+        "destination": "Marsa Alam",
+        "destinationDetail": null,
+        "area": "Marsa Alam",
+        "areaDetail": null
+       }
+      },
+      "detailUrl": "/kierunki/egipt/marsa-alam/marsa-alam/amarina-jannah-resort-a-aquapark?KEY=MjcwOTY1Nnw0Mjg1NzM0MDkyfDEzNDk1MjQ%3D&DS=1024&GIATA=1369237&D=64419%7C64420%7C64425%7C63252&HID=422382&MT=5&DI=GT06-AI&NN=7&MNN=7&NNM=7&DF=2026-12-31%7C2027-01-07&RD=2027-01-07&DD=2026-12-31&ERM=0&AC1=2&KC1=0&IC1=0&TO=1825&TT=1&PID=422382&DPR=EXIM+TOURS+POLAND&ILM=0&IFM=0&PC=7-2026-12-31&IFC=VzZ8MjAxNHwyMDI3LTAxLTA3VDIwOjI1&OFC=VzZ8MjAxM3wyMDI2LTEyLTMxVDE0OjIw",
+      "tour": {
+       "date": {
+        "from": "2026-12-31",
+        "to": "2027-01-07"
+       },
+       "daysCount": 8,
+       "nightsCount": 7,
+       "price": {
+        "deposit": 0.0,
+        "discount": 0.0,
+        "adultPrice": 3639.0,
+        "total": 7278.0,
+        "currencyCode": "PLN",
+        "lowestPrice": null,
+        "discountPill": ""
+       },
+       "isLastMinute": false,
+       "rooms": [
+        {
+         "name": "DR09 Standard [Sea View]",
+         "meal": "All inclusive",
+         "mealId": 5
+        }
+       ],
+       "segments": [
+        {
+         "airport": {
+          "from": "Kraków",
+          "fromId": 1825,
+          "fromIATA": "KRK",
+          "to": "Marsa Alam",
+          "toIATA": "RMF",
+          "toId": 0
+         },
+         "date": {
+          "from": "2026-12-31T14:20",
+          "to": "2026-12-31T19:35"
+         },
+         "airlineName": "Wizz Air Hungary",
+         "flightNumber": "2013",
+         "airlineCode": "W6",
+         "note": null,
+         "flightCode": "",
+         "flightName": null,
+         "flightType": "samolot rejsowy"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
+ },
+ "sunfun_lm": {
+  "bundle_version": 1,
+  "operator": "sunfun_lm",
+  "passengers": 2,
+  "fetched_for": "2026-12-23",
+  "truncated": false,
+  "fetch_error": null,
+  "days": {
+   "2027-01-07": [
+    {
+     "idHotel": 161868,
+     "name": "Albatros Aqua Park Hurghada",
+     "url": "/egipt/hurghada/albatros-aqua-park-hurghada/?duration=7&depCity=2&arrCity=46&airline=Air Cairo&flightNo=WAWHRG4W26&room1=2",
+     "countryName": "Egipt",
+     "destinationName": "Hurghada",
+     "rooms": [
+      {
+       "variants": [
+        {
+         "isSelected": true,
+         "pricePerRoom": 5222,
+         "board": {
+          "key": "AI",
+          "value": "ALL INCLUSIVE"
+         },
+         "room": {
+          "key": "SRPV"
+         }
+        }
+       ]
+      }
+     ],
+     "defaultSearchTerm": {
+      "airlineName": "Air Cairo",
+      "arrCity": 46,
+      "currency": "PLN",
+      "days": 8,
+      "departureName": "Warszawa",
+      "depCity": 2,
+      "flightDate": "2027-01-07",
+      "nights": 7
+     }
+    },
+    {
+     "idHotel": 242358,
+     "name": "Sunrise Azalea Aqua Park Resort",
+     "url": "/egipt/hurghada/sunrise-azalea-aqua-park-resort/?duration=7&depCity=3&arrCity=46&airline=Air Cairo&flightNo=KTWHRG4W26&room1=2",
+     "countryName": "Egipt",
+     "destinationName": "Hurghada",
+     "rooms": [
+      {
+       "variants": [
+        {
+         "isSelected": true,
+         "pricePerRoom": 5222,
+         "board": {
+          "key": "AI",
+          "value": "ALL INCLUSIVE"
+         },
+         "room": {
+          "key": "SUPGVPV"
+         }
+        }
+       ]
+      }
+     ],
+     "defaultSearchTerm": {
+      "airlineName": "Air Cairo",
+      "arrCity": 46,
+      "currency": "PLN",
+      "days": 8,
+      "departureName": "Katowice",
+      "depCity": 3,
+      "flightDate": "2027-01-07",
+      "nights": 7
+     }
+    }
+   ],
+   "2027-01-08": []
+  }
+ }
+}

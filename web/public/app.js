@@ -11,6 +11,7 @@ const CONFIG = {
     tui: { name: "TUI", url: "https://www.tui.pl/wyszukiwarka-lotow", staleAfterHours: 30 },
     exim: { name: "Exim Tours", url: "https://www.exim.pl/bilety-lotnicze", staleAfterHours: 30 },
     anex: { name: "Anex Tour", url: "https://anextour.com.pl/search/avia", staleAfterHours: 30 },
+    sunfun: { name: "Sun & Fun", url: "https://www.sunfun.pl/last-minute/", staleAfterHours: 30 },  // packages only
   },
 };
 const operatorInfo = (code) => CONFIG.operators[code] ?? { name: code, url: null, staleAfterHours: 20 };
@@ -495,12 +496,13 @@ function packageStrip(x, params) {
   const out = d(x.departure_date);
   const lead = Math.round((out - d(x.as_of)) / 86400000);
   const href = offerUrl({ offer_url: x.url });
+  const operator = operatorInfo(x.operator).name;
   const [nights, word] = plural(x.nights, "noc", "noce", "nocy").split(" ");
   return el("li", { class: "strip" },
     el("div", { class: "strip-route" },
       el("span", {}, nights),
       el("small", {}, word),
-      el("small", {}, "Rainbow")),
+      el("small", {}, operator)),
     el("div", { class: "strip-body" },
       el("h3", {}, x.name),
       el("p", { class: "when" }, `${x.place}. Wylot ${fullDate.format(out)}`,
@@ -518,14 +520,14 @@ function packageStrip(x, params) {
       el("span", { class: "meta" },
         el("span", { class: "per" }, "za osobę, przy 2 dorosłych"),
         el("span", { class: "off" }, `−${pct.format(x.discount_pct)}%`)),
-      href ? el("a", { class: "cta", href, rel: "noopener", target: "_blank" }, "Ta oferta na r.pl") : null));
+      href ? el("a", { class: "cta", href, rel: "noopener", target: "_blank" }, `Ta oferta: ${operator}`) : null));
 }
 
 function renderLastMinute(data) {
   const lm = data.last_minute;
   if (!lm?.status.last_snapshot_date) return;  // nothing collected yet: the HTML says so
   const s = lm.status, need = data.params.min_history_days;
-  const checked = `Sprawdziliśmy dziś ${plural(s.offers, "ofertę", "oferty", "ofert")} z wylotem w ciągu ${s.max_days} dni.`;
+  const checked = `Sprawdziliśmy dziś ${plural(s.offers, "ofertę", "oferty", "ofert")} (${s.operators.map((o) => operatorInfo(o).name).join(", ")}) z wylotem w ciągu ${s.max_days} dni.`;
   $("#lm-list").replaceChildren(...lm.deals.map((x) => packageStrip(x, data.params)));
   $("#lm-status").replaceChildren(...(
     s.last_snapshot_date !== data.as_of ? [el("p", {}, `Dziś nie udało się sprawdzić tych cen. Ostatni odczyt: ${fullDate.format(d(s.last_snapshot_date))}.`)]
