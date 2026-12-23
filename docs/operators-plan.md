@@ -17,6 +17,28 @@ Coral and Grecos rejected. Left: `check-deals` on ~2026-12-09, permission e-mail
 | – | Enter Air | Airline; sells only seats an operator releases, its terms warn against resellers | skip |
 | – | fly.pl, wakacje.pl | Aggregators of the operators above, no own inventory | skip |
 
+## Market check, departures from Poland (2026-12-23)
+All ~45 organizers listed on wyszukiwarkawakacji.pl plus the airlines were considered. Coach, ski, pilgrimage and
+city-break organizers and travel agents (wakacje.pl, EasyGo) have no charter offer of their own.
+
+**Flight-only: nobody new.** The five operators already on the site are the ones that sell charter seats alone
+through a public search.
+
+**Last-minute packages** (skill `last-minute-providers`):
+
+| Operator | Verdict |
+|---|---|
+| r.pl | live |
+| Itaka, Exim Tours, Sun & Fun (Blue Style) | **coded, off in production** (`ingest/sources/{itaka,exim,sunfun}_lm.py`) |
+| Join UP! | no: ticket search needs a login; robots.txt forbids addresses with a query, so no package search |
+| TUI | no: robots.txt forbids `/api/`; the last-minute page alone shows ~20 offers, too few for a price history |
+| Anex Tour | no: robots.txt forbids addresses with a query |
+| Coral Travel (also Wezyr) | no: anti-bot page for our client |
+| Nekera (Enter Air group) | no: 13 one-way flights sold by phone; robots.txt forbids its offer pages |
+| Grecos | not now: its certificate chain does not verify; Greece and Cyprus, so little to sell in winter |
+| Enter Air | no: sells only seats an operator gives back, and warns against tickets found through search engines |
+| Best Reisen, ETI, Prima Holiday, Ecco Holiday, OnHolidays | no working site or search with charters found |
+
 ## TUI discovery notes (2026-12-02)
 - `POST https://www.tui.pl/api/www/search/offers/charter`, JSON body:
   `{"offerType":"CHARTER","childrenBirthdays":[],"departuresCodes":[],"destinationsCodes":["AYT_CTR"],

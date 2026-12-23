@@ -76,6 +76,12 @@ jobs:
     uses: ./.github/workflows/crawl.yml
     with: { source: exim }  # 1 request
     secrets: inherit
+  # Packages only, and only when LAST_MINUTE_SOURCES names it (see crawl.yml).
+  sunfun:
+    if: ${{ !inputs.market_only && inputs.sources == '' && inputs.itaka && contains(vars.LAST_MINUTE_SOURCES, 'sunfun') }}
+    uses: ./.github/workflows/crawl.yml
+    with: { source: sunfun, flights: false, timeout: 20 }  # ~60 requests, ~6 min
+    secrets: inherit
 
   # Anex is not crawled here: its API answers 403 to GitHub's runners. It runs from the home
   # connection as a Home Assistant add-on (homeassistant-addon/), before the 00:17/16:17 crons.
@@ -116,7 +122,7 @@ jobs:
   # Deploy once all crawls are done or skipped, also after a failed one: the other operators' prices
   # are fresh, and the page says whose data is old.
   web:
-    needs: [rpl, itaka, tui, exim]
+    needs: [rpl, itaka, tui, exim, sunfun]
     if: ${{ !cancelled() }}
     uses: ./.github/workflows/web.yml
     secrets: inherit

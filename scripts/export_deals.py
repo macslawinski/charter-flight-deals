@@ -249,13 +249,16 @@ select max(snapshot_date) as last_snapshot_date,
        count(distinct snapshot_date) filter (where snapshot_date < %(as_of)s) as history_days,
        count(*) filter (where snapshot_date = %(as_of)s
                           and departure_date between %(as_of)s + 1 and %(as_of)s + p.max_days) as offers,
+       coalesce(array_agg(distinct split_part(offer_key, '|', 1))
+                filter (where snapshot_date = %(as_of)s), '{}') as operators,
        p.max_days
 from (select last_minute_days as max_days from pipeline_params) p
 left join package_prices on true
 group by p.max_days
 """
 _LAST_MINUTE = """
-select * from last_minute_deals where as_of = %(as_of)s order by discount_pct desc, current_price
+select *, split_part(offer_key, '|', 1) as operator
+from last_minute_deals where as_of = %(as_of)s order by discount_pct desc, current_price
 """
 
 

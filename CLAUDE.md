@@ -47,6 +47,8 @@ In scope:
    with flights or their baseline. A deal = departs within `last_minute_days` (14), price <= the same offer's
    own average * (1 - discount_threshold) with `min_history_days` of history, not above its lowest price in the
    window, and not above the operator's own stated 30-day low.
+   Itaka, Exim and Sun & Fun packages are coded but **off in production** until the user sets the repository
+   variable `LAST_MINUTE_SOURCES`: skill `last-minute-providers`.
 
 Out of scope (for now): operators not yet added via `add-operator`, user accounts, alerts/notifications,
 other hotels/packages, mobile app.
