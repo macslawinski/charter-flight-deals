@@ -42,8 +42,14 @@ In scope:
    `market_fetches`, `airlines`, function `market_reference(as_of)`. Legal sources only: no
    scraping of Ryanair / Wizz / Google Flights.
 
+6. PoC (2026-12-23): r.pl **last-minute packages** (flight + hotel), `python -m ingest.last_minute`, tables
+   `package_prices`, `last_minute_deals`, function `compute_last_minute(as_of)` (migration 029). Never mixed
+   with flights or their baseline. A deal = departs within `last_minute_days` (14), price <= the same offer's
+   own average * (1 - discount_threshold) with `min_history_days` of history, not above its lowest price in the
+   window, and not above the operator's own stated 30-day low.
+
 Out of scope (for now): operators not yet added via `add-operator`, user accounts, alerts/notifications,
-hotels/packages, mobile app.
+other hotels/packages, mobile app.
 
 ## Tech stack
 | Layer | Choice | Notes |

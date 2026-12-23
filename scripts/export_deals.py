@@ -242,6 +242,23 @@ order by past.last_day desc, past.discount_pct desc
 ARCHIVE_DAYS = 30
 
 
+# Last-minute packages (migration 029), only for the page's own date: when their crawl fails the
+# list is empty instead of old. history_days = days of prices collected before as_of.
+_LAST_MINUTE_STATUS = """
+select max(snapshot_date) as last_snapshot_date,
+       count(distinct snapshot_date) filter (where snapshot_date < %(as_of)s) as history_days,
+       count(*) filter (where snapshot_date = %(as_of)s
+                          and departure_date between %(as_of)s + 1 and %(as_of)s + p.max_days) as offers,
+       p.max_days
+from (select last_minute_days as max_days from pipeline_params) p
+left join package_prices on true
+group by p.max_days
+"""
+_LAST_MINUTE = """
+select * from last_minute_deals where as_of = %(as_of)s order by discount_pct desc, current_price
+"""
+
+
 # Regular-airline reference per deal (display-only; 005_market_fares.sql).
 _MARKET = "select * from market_reference(%(as_of)s)"
 AVIASALES = "https://www.aviasales.com"
@@ -292,7 +309,15 @@ def build_payload(conn: psycopg.Connection[Any], generated_at: datetime) -> dict
         also: dict[str, list[dict[str, Any]]] = {}
         segments: dict[str, Any] = {"segments": 0, "ready": 0}
         archive: list[dict[str, Any]] = []
+        last_minute: dict[str, Any] | None = None
         if as_of is not None:
+            last_minute = {
+                "status": _row(cur.execute(_LAST_MINUTE_STATUS, {"as_of": as_of}).fetchone() or {}),
+                "deals": [_row(r) | r["details"] for r in
+                          cur.execute(_LAST_MINUTE, {"as_of": as_of}).fetchall()],
+            }
+            for x in last_minute["deals"]:
+                del x["details"]
             archive = [_row(r) for r in cur.execute(
                 _ARCHIVE, {"as_of": as_of, "days": ARCHIVE_DAYS}).fetchall()]
             deals = [_row(r) for r in cur.execute(_DEALS, {"as_of": as_of}).fetchall()]
@@ -342,6 +367,7 @@ def build_payload(conn: psycopg.Connection[Any], generated_at: datetime) -> dict
         "zones": [_row(z) for z in zones],
         "deals": deals,
         "archive": {"days": ARCHIVE_DAYS, "deals": archive},
+        "last_minute": last_minute,
     }
 
 

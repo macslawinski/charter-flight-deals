@@ -1,0 +1,173 @@
+{
+ "bundle": {
+  "bundle_version": 1,
+  "operator": "r_pl_lm",
+  "passengers": 2,
+  "fetched_for": "2026-12-23",
+  "truncated": false,
+  "fetch_error": null,
+  "days": {
+   "2026-12-24": {
+    "Count": 2,
+    "CzyCenaZaOsobe": true,
+    "Wynik": [
+     {
+      "Id": "1115_12914:248102:11359337",
+      "KluczGrupy": "1115_TUN",
+      "Cena": 2711,
+      "CenaBezPromocji": 2711,
+      "WolneMiejsca": 2,
+      "ProcentPromocji": 0,
+      "LiczbaDni": 8,
+      "SzerokoscGeo": 35.536877,
+      "DlugoscGeo": 11.031857,
+      "KategoriaWycieczki": "wypoczynek",
+      "Promowane": true,
+      "Promocje": null,
+      "ParametrySort": {
+       "Termin": "2026-12-24T00:00:00Z",
+       "CustomSort": null
+      },
+      "TerminWyjazdu": "2026-12-24T00:00:00Z",
+      "UnikalnyKluczOferty": "AlsEAnIyAybJAwEBA2lUrQEBApMFAREBAQEBAQEBAQABAgOUbBMBAgOXbBMBAgECAQc=",
+      "PodzialNaPokoje": {
+       "Klienci": [
+        {
+         "TypPokojuId": 1427,
+         "KonfiguracjaId": 17,
+         "TypWyzywieniaId": 1,
+         "TypOsobyId": 7,
+         "NrBloku": 0,
+         "NrPokoju": 0,
+         "NrOsobyWPokoju": 0,
+         "NrKlienta": 0,
+         "Wiek": 36
+        },
+        {
+         "TypPokojuId": 1427,
+         "KonfiguracjaId": 17,
+         "TypWyzywieniaId": 1,
+         "TypOsobyId": 7,
+         "NrBloku": 0,
+         "NrPokoju": 0,
+         "NrOsobyWPokoju": 1,
+         "NrKlienta": 1,
+         "Wiek": 36
+        }
+       ]
+      }
+     },
+     {
+      "Id": "1352_12757:250192:10523324",
+      "KluczGrupy": "1352_EHU",
+      "Cena": 4633,
+      "CenaBezPromocji": 4933,
+      "WolneMiejsca": 1,
+      "ProcentPromocji": 0,
+      "LiczbaDni": 8,
+      "SzerokoscGeo": 26.986088,
+      "DlugoscGeo": 33.903217,
+      "KategoriaWycieczki": "wypoczynek",
+      "Promowane": true,
+      "Promocje": [
+       "super-sroda",
+       ""
+      ],
+      "ParametrySort": {
+       "Termin": "2026-12-24T00:00:00Z",
+       "CustomSort": null
+      },
+      "TerminWyjazdu": "2026-12-24T00:00:00Z",
+      "UnikalnyKluczOferty": "AkgFAtUxA1DRAwEBA7ySoAEBAq9xASMBAQEBAQEBAQABAgO47BEBAgOL7BEBAgECAQc=",
+      "PodzialNaPokoje": {
+       "Klienci": [
+        {
+         "TypPokojuId": 29103,
+         "KonfiguracjaId": 35,
+         "TypWyzywieniaId": 1,
+         "TypOsobyId": 8,
+         "NrBloku": 0,
+         "NrPokoju": 0,
+         "NrOsobyWPokoju": 0,
+         "NrKlienta": 0,
+         "Wiek": 36
+        },
+        {
+         "TypPokojuId": 29103,
+         "KonfiguracjaId": 35,
+         "TypWyzywieniaId": 1,
+         "TypOsobyId": 8,
+         "NrBloku": 0,
+         "NrPokoju": 0,
+         "NrOsobyWPokoju": 1,
+         "NrKlienta": 1,
+         "Wiek": 36
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "2026-12-25": {
+    "Count": 0,
+    "CzyCenaZaOsobe": true,
+    "Wynik": []
+   }
+  }
+ },
+ "block": {
+  "Klucz": "1352_12757:250192:10523324",
+  "Przystanki": [
+   {
+    "PrzystanekId": 1174712,
+    "Nazwa": "Katowice",
+    "Iata": "KTW",
+    "MiastoUrl": "katowice",
+    "PrzystankiIds": [
+     1174712
+    ],
+    "DataWyjazdu": "2026-12-24T05:00:00Z",
+    "CzySamolot": true,
+    "CzyDreamliner": false,
+    "IataWyjazdowa": "",
+    "IataDocelowa": ""
+   },
+   {
+    "PrzystanekId": 1174520,
+    "Nazwa": "Gdańsk",
+    "Iata": "GDN",
+    "MiastoUrl": "gdansk",
+    "PrzystankiIds": [
+     1174520
+    ],
+    "DataWyjazdu": "2026-12-24T16:25:00Z",
+    "CzySamolot": true,
+    "CzyDreamliner": false,
+    "IataWyjazdowa": "",
+    "IataDocelowa": ""
+   }
+  ],
+  "Cena": {
+   "Cena": 4633,
+   "CenaPrzedPromocja": 4933,
+   "CenaOmnibus": 4423,
+   "WolneMiejsca": 1,
+   "CzyCenaZaOsobe": true
+  },
+  "Wyzywienia": [
+   {
+    "Nazwa": "All inclusive",
+    "Url": "all-inclusive",
+    "UslugiId": [
+     1
+    ]
+   }
+  ],
+  "BazoweInformacje": {
+   "OfertaNazwa": "Cleopatra Luxury Resort Makadi Bay",
+   "Lokalizacje": "Egipt: Hurghada",
+   "LiczbaNocy": 7,
+   "OfertaUrl": "/hurghada-wczasy/cleopatra-luxury-resort-makadi-bay?unikalnyKluczOferty=AkgFAtUxA1DRAwEBA7ySoAEBAq9xASMBAQEBAQEBAQABAgO47BEBAgOL7BEBAgECAQc%3D&liczbaPokoi=1&czyCenaZaWszystkich=0&wiek=1990-01-01&wiek=1990-01-01"
+  }
+ }
+}

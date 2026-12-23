@@ -51,6 +51,7 @@ Testy bazy używają `cfd_local` i są pomijane, gdy Postgres nie działa. W CI 
 |---|---|
 | `python -m ingest.run --dry-run` | pobiera dane z r.pl, parsuje, niczego nie zapisuje |
 | `python -m ingest.run --source tui` | inny operator: `itaka`, `tui`, `exim`, `anex` |
+| `python -m ingest.last_minute --dry-run` | last minute z hotelem (r.pl, PoC): pobiera i parsuje, niczego nie zapisuje |
 | `python -m ingest.run --dry-run --save-raw data/r_pl_raw.json` | j.w. + zapisuje surowy plik |
 | `python -m ingest.run` | pobiera i zapisuje do bazy z `DATABASE_URL` |
 | `python -m ingest.run --from-file plik.json` | zapisuje do bazy dane z zapisanego pliku |
