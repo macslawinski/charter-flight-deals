@@ -55,6 +55,7 @@ def main(argv: list[str] | None = None) -> int:
             return 2
 
     request_info: dict[str, Any] = {"source": args.source}
+    crawl_error: str | None = None
     if args.from_file:
         bundle = json.loads(args.from_file.read_text(encoding="utf-8"))
         request_info["from_file"] = args.from_file.name
@@ -66,6 +67,11 @@ def main(argv: list[str] | None = None) -> int:
         with PoliteClient(settings) as client:
             try:
                 bundle = source_mod.crawl(client, source, observed_at.astimezone(WARSAW).date())
+            except Exception as e:
+                # Still leave a raw_fetches row: the hourly retry (migration 026) reads the cause there.
+                log.exception("crawl failed")
+                crawl_error = f"{type(e).__name__}: {e}"
+                bundle = {"operator": args.source, "truncated": True, "fetch_error": crawl_error}
             finally:
                 log.info("%d requests sent", client.request_count)
                 request_info["requests"] = client.request_count
@@ -75,12 +81,15 @@ def main(argv: list[str] | None = None) -> int:
             log.info("raw bundle saved to %s", args.save_raw)
 
     truncated = bool(bundle.get("truncated")) if isinstance(bundle, dict) else False
+    reason = ""
     if truncated:
         # sources set fetch_error when a request failed (e.g. 403); otherwise the request cap was hit
         reason = bundle.get("fetch_error") or "hit max_requests_per_run"
         log.error("crawl stopped early (%s); data is incomplete", reason)
 
     if args.dry_run:
+        if crawl_error:
+            return 1
         offers = dedupe(source_mod.parse(bundle, observed_at))
         log.info("parsed %d offers (dry run, nothing written)", len(offers))
         return 3 if truncated else 0
@@ -91,11 +100,15 @@ def main(argv: list[str] | None = None) -> int:
         raw_id = store.save_raw_fetch(conn, args.source, request_info, bundle, 200, observed_at)
         conn.commit()
         try:
+            if crawl_error:
+                raise ParseError(crawl_error)
             offers = dedupe(source_mod.parse(bundle, observed_at))
+            if truncated and not offers:  # else the page would show this run as a successful check
+                raise ParseError(f"nothing fetched: {reason}")
         except ParseError as e:
             store.mark_parse_result(conn, raw_id, str(e))
             conn.commit()
-            log.error("parse failed, raw_fetches.id=%d kept: %s", raw_id, e)
+            log.error("run failed, raw_fetches.id=%d kept: %s", raw_id, e)
             return 1
         snapshot_date = observed_at.astimezone(WARSAW).date()
         written = store.upsert_offers(conn, offers, snapshot_date)

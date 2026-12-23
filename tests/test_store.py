@@ -131,7 +131,8 @@ def test_ingest_retry_due_picks_failed_operators_only(conn):
     fetch("tui", {"pages": []}, "$.pages: expected a non-empty list")  # failed: retry
     fetch("exim", {}, None)                                             # clean: done
     fetch("itaka", {"truncated": True, "fetch_error": "page 3: 403 from x; stopping run"}, None)
-    # r_pl: no fetch at all since the slot: retry
+    # "403" inside a URL is not a block: retry
+    fetch("r_pl", {"truncated": True, "fetch_error": "404 for url 'https://x/?pakietId=1_4035'"}, None)
 
     def due(now: datetime) -> list[str]:
         return conn.execute("select public.ingest_retry_due(%s)", (now,)).fetchone()[0]
@@ -140,3 +141,17 @@ def test_ingest_retry_due_picks_failed_operators_only(conn):
     store.mark_parse_result(conn, store.save_raw_fetch(conn, "tui", {}, {}, 200, slot + 64 * m),
                             None)  # the 01:17 retry succeeded
     assert due(slot + 123 * m) == ["r_pl"]
+
+
+def test_refresh_deals_waits_for_a_concurrent_refresh(conn):
+    # Parallel operator jobs: without the lock both would insert the same (as_of, flight_key).
+    far = date(2030, 1, 10)  # no rows for this date, so only the lock can make the second one wait
+    store.refresh_deals(conn, far)
+    with store.connect(DSN) as other:
+        other.execute("set lock_timeout = '200ms'")
+        with pytest.raises(psycopg.errors.LockNotAvailable):
+            store.refresh_deals(other, far)
+        other.rollback()
+        conn.rollback()  # first job done: lock released
+        assert store.refresh_deals(other, far) == 0
+        other.rollback()
