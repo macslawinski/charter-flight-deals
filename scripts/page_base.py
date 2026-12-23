@@ -8,6 +8,8 @@ from datetime import date
 from html import escape
 from typing import Any
 
+from ingest.airports import POLISH_AIRPORTS
+
 # Absolute URLs in sitemap and feed. shortcut: vercel.app default, set SITE_URL once a domain exists.
 SITE_URL = os.environ.get("SITE_URL", "https://charter-flight-deals.vercel.app").rstrip("/")
 OPERATORS = {"r_pl": "r.pl", "itaka": "Itaka", "tui": "TUI", "exim": "Exim Tours", "anex": "Anex Tour"}
@@ -35,6 +37,11 @@ def breadcrumbs(items: list[tuple[str, str]]) -> str:
 
 def op_name(code: str) -> str:
     return OPERATORS.get(code) or code
+
+
+def origin_gen(code: str) -> str:
+    """Genitive: "z Katowic"."""
+    return POLISH_AIRPORTS[code][1] if code in POLISH_AIRPORTS else code
 
 
 def plural(n: int, one: str, few: str, many: str) -> str:
@@ -87,7 +94,7 @@ def page(title: str, description: str, canonical: str, body: str, scripts: str =
 <body>
   <div class="topbar">
     <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>Czarterowe okazje</a>
-    <nav class="topnav" aria-label="Sekcje"><a href="/">Okazje</a><a href="/ten-sam-lot">Ten sam lot taniej</a><a href="/kupic-czy-czekac">Kupić czy czekać</a><a href="/trasy/">Trasy</a></nav>
+    <nav class="topnav" aria-label="Sekcje"><a href="/">Okazje</a><a href="/gdzie-polece">Gdzie polecę</a><a href="/ten-sam-lot">Ten sam lot taniej</a><a href="/kupic-czy-czekac">Kiedy kupić</a><a href="/trasy/">Trasy</a></nav>
   </div>
 {body}
   <footer class="foot">

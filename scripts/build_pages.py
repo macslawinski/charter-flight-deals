@@ -39,6 +39,7 @@ from page_base import (
     breadcrumbs,
     day,
     op_name,
+    origin_gen,
     page,
     plural,
     short,
@@ -47,9 +48,9 @@ from page_base import (
     zl,
 )
 from PIL import Image
+from trip_pages import trip_pages
 
 from ingest import store
-from ingest.airports import POLISH_AIRPORTS
 from ingest.baggage import bag_fee
 from ingest.config import load_settings
 
@@ -71,10 +72,6 @@ left join destinations dest on dest.iata = e.dest_iata
 where e.outbound_date > %(as_of)s
 order by e.origin_iata, e.dest_iata, e.outbound_date, s.price_last, e.return_date, e.flight_key
 """
-
-
-def origin_gen(code: str) -> str:
-    return POLISH_AIRPORTS[code][1] if code in POLISH_AIRPORTS else code
 
 
 def origin_slug(code: str) -> str:
@@ -361,7 +358,7 @@ def build(out: Path, rows: list[dict[str, Any]], payload: dict[str, Any], as_of:
           wait: tuple[list[dict[str, Any]], list[dict[str, Any]]]) -> int:
     """`wait`: rows of WAIT_OUTCOMES and WAIT_CURVE (extra_pages)."""
     routes = group_routes(rows)
-    dirs = {name: out / name for name in ("trasy", "loty-z", "loty-do")}
+    dirs = {name: out / name for name in ("trasy", "loty-z", "loty-do", "dlugi-weekend")}
     for d in dirs.values():
         shutil.rmtree(d, ignore_errors=True)  # pages that ended must not linger
         d.mkdir(parents=True)
@@ -388,6 +385,7 @@ def build(out: Path, rows: list[dict[str, Any]], payload: dict[str, Any], as_of:
     for path, html in {
         "/ten-sam-lot": render_same_flight(rows, as_of),
         "/kupic-czy-czekac": render_wait(*wait, as_of),
+        **trip_pages(rows, as_of),
     }.items():
         (out / f"{path[1:]}.html").write_text(html, encoding="utf-8")
         paths.append(path)

@@ -385,13 +385,13 @@ h1 {
 
 /* ---------- lists across operators and routes (scripts/extra_pages.py) ---------- */
 .route .toolbar { margin-top: 1.5rem; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
-.route .lede { margin-top: 0.75rem; }
+.route .lede { margin: 0.75rem 0 1.25rem; }
 .offers { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 0.75rem; }
 .offer {
   display: grid; grid-template-columns: 1fr auto; gap: 1rem; padding: 1rem 1.25rem;
   background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
 }
-.offer h3 { margin: 0; font: 700 var(--step-1)/1.25 var(--font); }
+.route .offer h2, .offer h3 { margin: 0; font: 700 var(--step-1)/1.25 var(--font); }
 .offer .when { margin: 0.2rem 0 0.5rem; color: var(--ink-soft); }
 .offer small { font-size: var(--step--1); color: var(--ink-soft); font-weight: 400; }
 .fares { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.25rem 1.75rem; font-variant-numeric: tabular-nums; }

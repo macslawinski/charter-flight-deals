@@ -84,7 +84,7 @@ def test_build_writes_pages_index_feed_sitemap(tmp_path):
     assert item.findtext("title") == "Katowice – Hurghada za 999 zł (−20%)"
     assert item.findtext("link", "").endswith("#lot-r_pl_KTW_HRG_2027-01-10_2027-01-17_ENT1_ENT2")
     sitemap = ET.parse(tmp_path / "sitemap.xml").getroot()
-    assert len(list(sitemap)) == 9  # home, index, 2 routes, 1 origin hub, 2 destination hubs, 2 extra pages
+    assert len(list(sitemap)) == 11  # home, index, 2 routes, 1 origin hub, 2 destination hubs, 4 extra pages
     assert (tmp_path / "ten-sam-lot.html").exists()
     hub = (tmp_path / "loty-z" / "katowice.html").read_text(encoding="utf-8")
     assert "<h1>Loty czarterowe z Katowic</h1>" in hub and "2 kierunki" in hub
