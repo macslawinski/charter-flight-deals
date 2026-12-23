@@ -1,5 +1,6 @@
-"""Is a checked bag in the listed ticket price? Display and like-for-like comparison only: the deal
-rule compares an operator with itself, so a fixed surcharge cannot create or hide a deal.
+"""Is a checked bag in the listed ticket price? Display and like-for-like comparison only; the deal
+rule still uses the listed price. A surcharge on both sides makes the discount smaller, so a TUI deal
+near the 15% limit may not be one with the bag (8 of 69 TUI deals on 2026-12-23).
 
 Checked by hand in each operator's own booking flow on CHECKED_ON:
 - r.pl, Itaka, Exim, Anex: included (15-23 kg, stated next to the flight).

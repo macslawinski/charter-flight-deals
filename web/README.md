@@ -13,10 +13,23 @@ python -m http.server 8765 -d web --bind 127.0.0.1
 # http://127.0.0.1:8765/public/?src=../dev/sample-deals.json   synthetic deals (localhost only)
 ```
 
-`scripts/build_pages.py` (also in CI, after the export) writes the generated route pages
-`public/trasy/`, `feed.xml`, `sitemap.xml` and `robots.txt` (gitignored). Route pages use absolute
-paths, so preview them with `python -m http.server 8766 -d web/public` and open
-`/trasy/<slug>.html`. `SITE_URL` (default the vercel.app domain) sets absolute URLs.
+`scripts/build_pages.py` (also in CI, after the export) writes the generated pages, `feed.xml`,
+`sitemap.xml` and `robots.txt` (all gitignored):
+
+| Page | Written by | What it shows |
+|---|---|---|
+| `/trasy/`, `/loty-z/`, `/loty-do/` | `build_pages.py` | routes, departure airports, destinations (the last two with their own RSS) |
+| `/ten-sam-lot` | `extra_pages.py` | the same flight at different operators, checked bag included (`ingest/baggage.py`) |
+| `/kupic-czy-czekac` | `extra_pages.py` | what happened to the price of flights that have already left |
+| `/najlepsze-okazje` + `.png` | `extra_pages.py`, `og_image.py` | five best deals by a fixed rule, with a picture to share |
+| `/gdzie-polece`, `/dlugie-weekendy`, `/dlugi-weekend/*` | `trip_pages.py` | cheapest trips by budget and around public holidays (`leave_days.py`) |
+
+Shared page shell and formats: `scripts/page_base.py`. In the browser: `lib.js` (helpers), `list.js`
+(filters of the generated lists), `watch.js` (watch list), `route.js` (price calendar), `app.js` (home).
+The visitor's filters (`filtry`) and watch list (`obserwowane`) stay in localStorage.
+
+Preview of a branch on Vercel, with real data: `gh workflow run web.yml --ref <branch>`.
+Locally: `python -m http.server 8766 -d web/public`, then `/trasy/<slug>.html` (the pages use absolute paths). `SITE_URL` (default the vercel.app domain) sets absolute URLs.
 
 Each route page has its own preview image `public/trasy/og/<slug>.png` (route, lowest price,
 today's deals), drawn by `scripts/og_image.py` with Pillow (`pip install -e ".[site]"`) and the

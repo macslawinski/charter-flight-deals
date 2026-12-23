@@ -40,7 +40,7 @@ function main() {
           el("span", {}, f.ret ? `powrót ${shortFmt.format(d(f.ret))}, ${days(stay)}` : "w jedną stronę"),
           f.url ? el("a", { href: f.url, rel: "noopener", target: "_blank" }, name) : el("span", {}, name),
           el("b", {}, money(f.price)),
-          data.bag[f.op] ? el("span", { class: "meta" }, `+ ${money(data.bag[f.op])} za bagaż`) : null,
+          data.bag?.[f.op] ? el("span", { class: "meta" }, `+ ${money(data.bag[f.op])} za bagaż`) : null,
           f.deal ? el("span", { class: "badge" }, "okazja") : null,
           watchButton({ slug, name: data.name, out: f.out, ret: f.ret, op: f.op, price: f.price }));
       })));

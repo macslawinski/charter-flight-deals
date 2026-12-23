@@ -7,6 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import extra_pages
+from page_base import OPERATORS
 from psycopg.rows import dict_row
 from test_build_pages import AS_OF, row
 from test_transform import D, db, flight, price  # noqa: F401  (db is a fixture)
@@ -19,6 +20,8 @@ OUT = date(2027, 1, 10)
 def test_bag_fee_only_tui_and_unknown_stays_unknown():
     assert [bag_fee(op, "medium") for op in ("r_pl", "itaka", "exim", "anex", "tui")] == [0, 0, 0, 0, 140]
     assert bag_fee("tui", "exotic") == 430
+    # A new operator must be checked first (ingest/baggage.py), or its flights are left out of comparisons.
+    assert all(bag_fee(op, "medium") is not None for op in OPERATORS)
     assert bag_fee("tui", None) is None and bag_fee("new_operator", "short") is None
 
 
