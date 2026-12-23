@@ -51,8 +51,9 @@ Testy bazy (`tests/test_store.py`) używają `cfd_local` i są pomijane, gdy Pos
 | `python -m ingest.run` | pobiera i zapisuje do bazy z `DATABASE_URL` |
 | `python -m ingest.run --from-file plik.json` | zapisuje do bazy dane z zapisanego pliku |
 
-Kody wyjścia: `0` OK, `1` błąd parsowania (surowe dane zostają w bazie), `2` brak konfiguracji,
-`3` osiągnięty limit zapytań (zapisane tylko kompletne kierunki).
+Kody wyjścia: `0` OK, `1` błąd pobierania lub parsowania (przyczyna i surowe dane zostają
+w `raw_fetches`), `2` brak konfiguracji, `3` pobieranie przerwane w trakcie, np. limit zapytań
+lub 403 (zapisane to, co udało się pobrać).
 
 ## Struktura repo
 

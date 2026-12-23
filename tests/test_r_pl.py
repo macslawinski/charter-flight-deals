@@ -9,7 +9,7 @@ import httpx
 import pytest
 
 from ingest.config import SourceConfig
-from ingest.http_client import RequestCapReached
+from ingest.http_client import BlockedError, RequestCapReached
 from ingest.models import ParseError
 from ingest.sources import r_pl
 
@@ -140,6 +140,33 @@ def test_crawl_stops_at_request_cap_and_drops_incomplete_destination(bundle):
     assert crawled["truncated"] is True
     assert crawled["outbound"] == {} and crawled["inbound"] == {}
     assert r_pl.parse(crawled, T0) == []
+
+
+@pytest.mark.parametrize("error", [
+    BlockedError("403 from x; stopping run"),
+    RuntimeError("giving up on x after 5 attempts"),
+    httpx.ConnectTimeout("timeout"),
+])
+@pytest.mark.parametrize("fail_at", [0, 3])  # the destination list; the second destination
+def test_fetch_error_keeps_complete_destinations(bundle, error, fail_at):
+    source = SourceConfig(
+        name="r_pl", operator="r_pl", enabled=True, method="GET", url="https://example.test",
+        payload={"birth_dates": ["1990-01-01", "1990-01-01"]},
+    )
+
+    class FailingClient(FakeClient):
+        def fetch(self, source, payload=None, *, path="", params=None):
+            if len(self.calls) >= fail_at:
+                raise error
+            resp = super().fetch(source, payload, path=path, params=params)
+            if path == r_pl.PATH_DESTINATIONS:
+                return httpx.Response(200, json={"Destynacje": [{"Klucz": "AYT"}, {"Klucz": "HRG"}]})
+            return resp
+
+    crawled = r_pl.crawl(FailingClient(bundle), source, date(2026, 11, 4))
+    assert crawled["truncated"] is True and crawled["fetch_error"] == str(error)
+    assert list(crawled["inbound"]) == list(crawled["outbound"]) == (["AYT"] if fail_at else [])
+    assert len(r_pl.parse(crawled, T0)) == (6 if fail_at else 0)
 
 
 def test_offer_url_preselects_outbound_and_return(bundle):

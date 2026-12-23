@@ -22,8 +22,10 @@ from decimal import Decimal
 from typing import Any
 from urllib.parse import urlencode
 
+import httpx
+
 from ingest.config import SourceConfig
-from ingest.http_client import Fetcher, RequestCapReached
+from ingest.http_client import Fetcher
 from ingest.models import FlightOffer, ParseError
 
 OPERATOR = "r_pl"
@@ -53,31 +55,36 @@ def _batched(items: list[str], size: int) -> Iterator[list[str]]:
 
 
 def crawl(client: Fetcher, source: SourceConfig, today: date) -> dict[str, Any]:
-    """Fetch everything for one run and return the raw bundle (JSON-serializable)."""
+    """Fetch everything for one run and return the raw bundle (JSON-serializable).
+
+    A fetch failure (request cap, 403, 4xx/5xx after retries, network) stops the crawl and marks
+    the bundle truncated, keeping the destinations completed so far.
+    """
     births = _birth_params(source)
     horizon = int(source.payload.get("horizon_days", 365))
     batch_size = int(source.payload.get("pakiet_batch_size", 200))
     dmin, dmax = today.isoformat(), (today + timedelta(days=horizon)).isoformat()
 
-    destinations = client.fetch(
-        source,
-        path=PATH_DESTINATIONS,
-        params=[("oneWay", "false"), *births, ("sortowanie", "cena")],
-    ).json()
-    iatas = [_req(d, "Klucz", f"$.Destynacje[{i}]") for i, d in
-             enumerate(_req(destinations, "Destynacje", "$"))]
-
+    destinations: Any = {}
+    iatas: list[str] = []
     outbound: dict[str, Any] = {}
     inbound: dict[str, list[Any]] = {}
     truncated = False
+    fetch_error: str | None = None
     try:
+        destinations = client.fetch(
+            source,
+            path=PATH_DESTINATIONS,
+            params=[("oneWay", "false"), *births, ("sortowanie", "cena")],
+        ).json()
+        iatas = [_req(d, "Klucz", f"$.Destynacje[{i}]") for i, d in
+                 enumerate(_req(destinations, "Destynacje", "$"))]
         for iata in iatas:
             _crawl_destination(client, source, iata, births, dmin, dmax, batch_size,
                                outbound, inbound)
-    except RequestCapReached as e:
-        # Keep what we have (complete destinations only) and flag the bundle; never retry past the cap.
-        log.error("r_pl crawl truncated: %s (%d/%d destinations)", e, len(inbound), len(iatas))
-        truncated = True
+    except (RuntimeError, httpx.HTTPError) as e:  # RequestCapReached, BlockedError, give-up
+        log.error("r_pl crawl stopped: %s (%d/%d destinations)", e, len(inbound), len(iatas))
+        truncated, fetch_error = True, str(e)
         for iata in set(outbound) - set(inbound):
             del outbound[iata]
 
@@ -87,6 +94,7 @@ def crawl(client: Fetcher, source: SourceConfig, today: date) -> dict[str, Any]:
         "passengers": len(births),
         "fetched_for": today.isoformat(),
         "truncated": truncated,
+        "fetch_error": fetch_error,
         "destinations": destinations,
         "outbound": outbound,
         "inbound": inbound,
