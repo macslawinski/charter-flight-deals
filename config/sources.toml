@@ -126,3 +126,19 @@ max_delay_seconds = 1.5
 horizon_days = 120          # only segments departing within this many days (coverage beyond is thin)
 max_segments_per_run = 40   # rotation: deal segments first, then the least recently fetched
 limit = 1000                # fares per response
+
+# r.pl last-minute packages (flight + hotel; PoC, ingest/last_minute.py, not ingest.run).
+# Undocumented JSON API behind https://r.pl/last-minute, discovered 2026-12-23, no cookie needed.
+#   1. POST wyszukiwarka/v5.0/wyszukaj       -> one departure day: cheapest offer per hotel (~50 a day)
+#   2. POST bloczki/v5.0/pobierz-bloczki     -> hotel name, airports, link; only for the deals found
+[sources.r_pl_lm]
+operator = "r_pl_lm"
+enabled = true
+method = "POST"
+url = "https://r.pl/api"
+headers = { "Accept" = "application/json" }
+max_requests_per_run = 60   # horizon_days + details + retries
+
+[sources.r_pl_lm.payload]
+birth_dates = ["1990-01-01", "1990-01-01"]  # prices are per person for 2 adults in one room
+horizon_days = 28           # 14 days on the page + the days before that build an offer's history

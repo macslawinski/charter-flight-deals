@@ -2,7 +2,7 @@
 
 import json
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
@@ -45,6 +45,25 @@ def test_payload_contains_deal_with_proof_fields(db):  # noqa: F811
     assert len(h) == 11 and h[0]["date"] == "2027-01-05" and h[-1]["date"] == D.isoformat()
     assert h[0] == {"date": h[0]["date"], "price": 1600.0, "segment_avg": 1600.0, "segment_flights": 6}
     assert h[-1]["price"] == 1249.0 and h[-1]["segment_avg"] == round((1249 + 5 * 1600) / 6, 2)
+
+
+def test_last_minute_deals_only_for_the_day_shown(db):  # noqa: F811
+    key = flight(db, 1)
+    price(db, key, D, 1600)  # the page's date comes from flights
+    for i in range(8):
+        db.execute("insert into package_prices values ('p', %s, %s, 1000)",
+                   (D + timedelta(days=3), D - timedelta(days=i)))
+    for as_of in (D, D - timedelta(days=1)):
+        db.execute("""insert into last_minute_deals values
+                      (%s, 'p', %s, 800, 1000, 900, 850, 20, 7, %s, %s, '{"name": "Hotel"}')""",
+                   (as_of, D + timedelta(days=3), D - timedelta(days=30), D - timedelta(days=1)))
+    lm = export_deals.build_payload(db, datetime(2027, 1, 15, 12, tzinfo=UTC))["last_minute"]
+    json.dumps(lm)
+    assert [(x["as_of"], x["name"], x["current_price"]) for x in lm["deals"]] == [
+        (D.isoformat(), "Hotel", 800.0)]
+    s = lm["status"]
+    assert (s["last_snapshot_date"], s["offers"], s["max_days"]) == (D.isoformat(), 1, 14)
+    assert s["history_days"] >= 7
 
 
 def test_history_has_null_price_on_days_the_flight_was_missing(db):  # noqa: F811

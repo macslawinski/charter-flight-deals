@@ -43,6 +43,13 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           RPL_COOKIE: ${{ secrets.RPL_COOKIE }}
+      # Last-minute packages (PoC): same site, so after the flights and only if that crawl was clean
+      # (a 403 must stop everything). ~30 requests, ~3 min. A failure only shows as a warning.
+      - run: python -m ingest.last_minute
+        if: ${{ !inputs.market_only && inputs.sources == '' }}
+        continue-on-error: true
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
       # Regular-airline reference prices (display-only), in this job to save a runner start-up.
       # Segments are route + month, shared by all operators; deal segments of an operator that
       # finishes later are prioritized on the next run. A failure only shows as a warning.

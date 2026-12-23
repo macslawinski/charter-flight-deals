@@ -489,6 +489,53 @@ function renderZones(data) {
     `Pomijamy wyjazdy zbyt krótkie jak na odległość (${parts.join("; ")}). Takie loty nie liczą się też do porównania.`;
 }
 
+// ---------- last-minute packages (flight + hotel) that are really cheaper ----------
+
+function packageStrip(x, params) {
+  const out = d(x.departure_date);
+  const lead = Math.round((out - d(x.as_of)) / 86400000);
+  const href = offerUrl({ offer_url: x.url });
+  const [nights, word] = plural(x.nights, "noc", "noce", "nocy").split(" ");
+  return el("li", { class: "strip" },
+    el("div", { class: "strip-route" },
+      el("span", {}, nights),
+      el("small", {}, word),
+      el("small", {}, "Rainbow")),
+    el("div", { class: "strip-body" },
+      el("h3", {}, x.name),
+      el("p", { class: "when" }, `${x.place}. Wylot ${fullDate.format(out)}`,
+        el("span", { class: "badge" }, lead === 1 ? "wylot jutro" : `wylot za ${days(lead)}`)),
+      el("p", { class: "when" }, [x.board, `z: ${x.airports.join(", ")}`,
+        x.airports.length > 1 ? "cena może zależeć od lotniska" : ""].filter(Boolean).join(" · ")),
+      el("p", { class: "proof eq" },
+        el("span", { class: "ok" }, money(x.current_price)),
+        ` ≤ ${num.format(1 - params.discount_threshold)} × ${money(x.own_avg)} (średnia tej oferty) = ${money(x.threshold_price)}`),
+      el("p", { class: "proof" }, el("span", { class: "src" },
+        `Średnia z ${plural(x.history_days, "dnia", "dni", "dni")} między ${fullDate.format(d(x.window_start))} a ${fullDate.format(d(x.window_end))}. ` +
+        `Najniższa cena w tym czasie: ${money(x.own_min)}.`))),
+    el("div", { class: "strip-price" },
+      el("span", { class: "now" }, money(x.current_price)),
+      el("span", { class: "meta" },
+        el("span", { class: "per" }, "za osobę, przy 2 dorosłych"),
+        el("span", { class: "off" }, `−${pct.format(x.discount_pct)}%`)),
+      href ? el("a", { class: "cta", href, rel: "noopener", target: "_blank" }, "Ta oferta na r.pl") : null));
+}
+
+function renderLastMinute(data) {
+  const lm = data.last_minute;
+  if (!lm?.status.last_snapshot_date) return;  // nothing collected yet: the HTML says so
+  const s = lm.status, need = data.params.min_history_days;
+  const checked = `Sprawdziliśmy dziś ${plural(s.offers, "ofertę", "oferty", "ofert")} z wylotem w ciągu ${s.max_days} dni.`;
+  $("#lm-list").replaceChildren(...lm.deals.map((x) => packageStrip(x, data.params)));
+  $("#lm-status").replaceChildren(...(
+    s.last_snapshot_date !== data.as_of ? [el("p", {}, `Dziś nie udało się sprawdzić tych cen. Ostatni odczyt: ${fullDate.format(d(s.last_snapshot_date))}.`)]
+    : lm.deals.length ? [el("p", {}, `${checked} Prawdziwych okazji: ${lm.deals.length}.`)]
+    : s.history_days < need ? [
+      el("p", {}, `${checked} Okazję ogłosimy, gdy będziemy mieć ceny tej samej oferty z co najmniej ${need} poprzednich dni.`),
+      progressRow("Dni historii", s.history_days, need, `${s.history_days} z ${need}`)]
+    : [el("p", {}, `${checked} Żadna nie jest dziś prawdziwą okazją.`)]));
+}
+
 // ---------- archive: deals that ended, and what happened to the price next ----------
 
 const ARCHIVE_STEP = 20;
@@ -578,6 +625,7 @@ async function main() {
     renderZones(data);
     renderExample(data);
     renderArchive(data);
+    renderLastMinute(data);
     setupToolbar(data);
     renderDeals(data);
     showLinked(data);
