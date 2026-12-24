@@ -3,6 +3,10 @@
 Checks staged file names (.env) and added lines for DB URLs with real passwords, JWTs
 (Supabase keys), Supabase/Anthropic/GitHub tokens and cookie values. Exit 2 blocks the tool call
 and shows the reason to Claude.
+
+The hook runs before the command, so with `git add ... && git commit` nothing is staged yet: then
+every change in the working tree is checked, new files included.
+shortcut: ignored files forced in with `git add -f` are not seen, check them if that is ever needed.
 """
 
 from __future__ import annotations
@@ -28,7 +32,8 @@ ALLOWED_ENV_FILES = {".env.example"}
 
 def git(*args: str) -> str:
     return subprocess.run(
-        ["git", *args], check=False, cwd=ROOT, capture_output=True, text=True
+        ["git", *args], check=False, cwd=ROOT, capture_output=True,
+        encoding="utf-8", errors="replace",
     ).stdout
 
 
@@ -39,11 +44,17 @@ def main() -> int:
         return 0
 
     commit_all = re.search(r"\bcommit\b[^;|&]*\s-(?:[a-zA-Z]*a[a-zA-Z]*)\b|--all\b", command)
+    adds = re.search(r"\bgit\b[^;|&]*\badd\b", command)
     names = git("diff", "--cached", "--name-only").split()
     diff = git("diff", "--cached", "-U0")
-    if commit_all:
+    if commit_all or adds:
         names += git("diff", "--name-only").split()
         diff += git("diff", "-U0")
+    if adds:
+        for name in filter(None, git("ls-files", "--others", "--exclude-standard", "-z").split("\0")):
+            names.append(name)
+            text = (ROOT / name).read_text(encoding="utf-8", errors="replace")
+            diff += f"\n+++ b/{name}\n" + "".join(f"+{line}\n" for line in text.splitlines())
 
     problems = []
     for name in names:
@@ -64,7 +75,7 @@ def main() -> int:
 
     if problems:
         sys.stderr.write(
-            "Commit blocked: possible secrets in staged changes:\n  "
+            "Commit blocked: possible secrets in the changes:\n  "
             + "\n  ".join(sorted(set(problems)))
             + "\nMove the value to .env / CI secrets, unstage it, then commit again. "
             "If it is a false positive, tell the user and let them decide.\n"

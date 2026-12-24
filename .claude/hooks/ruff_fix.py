@@ -25,13 +25,13 @@ def ruff_cmd() -> list[str] | None:
 def main() -> int:
     event = json.loads(sys.stdin.buffer.read().decode("utf-8-sig") or "{}")
     file_path = (event.get("tool_input") or {}).get("file_path", "")
-    if not file_path.endswith(".py"):
-        return 0
+    if not file_path.endswith(".py") or not Path(file_path).resolve().is_relative_to(ROOT):
+        return 0  # scratch files outside the repo do not follow its rules
     cmd = ruff_cmd()
     if cmd is None:
         return 0  # ruff not installed: don't block work
     result = subprocess.run(
-        [*cmd, "check", "--fix", "--quiet", file_path],
+        [*cmd, "check", "--fix", "--quiet", "--output-format", "concise", file_path],
         check=False, cwd=ROOT, capture_output=True, text=True,
     )
     if result.returncode != 0:
