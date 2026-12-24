@@ -2,11 +2,10 @@
 
 One provider per run, one module per provider (ingest/sources/*_lm.py): SOURCE, crawl, parse,
 fetch_details. Production runs r.pl, plus those named in the repository variable LAST_MINUTE_SOURCES
-(.github/workflows/); unset = none.
+(.github/workflows/); unset = none. Anex runs from home, after its flights (homeassistant-addon/run.sh).
 
 Stores one price per offer per day; compute_last_minute (migration 029) compares each offer with its
-own history. Separate from ingest.run on purpose: packages never mix with flights, and Anex's
-hand-deployed copy of ingest/ stays valid.
+own history. Separate from ingest.run on purpose: packages never mix with flights.
 """
 
 from __future__ import annotations
@@ -27,11 +26,11 @@ from ingest import store
 from ingest.config import SourceConfig, load_settings
 from ingest.http_client import Fetcher, PoliteClient
 from ingest.models import ParseError
-from ingest.sources import exim_lm, itaka_lm, r_pl_lm, sunfun_lm
+from ingest.sources import anex_lm, exim_lm, itaka_lm, r_pl_lm, sunfun_lm, tui_lm
 from ingest.sources._packages import PackageOffer
 
 KEEP_DAYS = 7  # after departure
-PROVIDERS = {m.SOURCE: m for m in (r_pl_lm, itaka_lm, exim_lm, sunfun_lm)}
+PROVIDERS = {m.SOURCE: m for m in (r_pl_lm, itaka_lm, exim_lm, sunfun_lm, tui_lm, anex_lm)}
 # Departure cities as the operators spell them ("Warszawa-Okęcie", "Olsztyn-Mazury").
 POLISH_CITIES = ("Bydgoszcz", "Gdańsk", "Katowice", "Kraków", "Lublin", "Łódź", "Olsztyn", "Poznań",
                  "Radom", "Rzeszów", "Szczecin", "Warszawa", "Wrocław", "Zielona Góra")

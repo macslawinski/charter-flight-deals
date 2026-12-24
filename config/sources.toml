@@ -184,3 +184,37 @@ max_requests_per_run = 200
 [sources.sunfun_lm.payload]
 horizon_days = 21
 nights = 7
+
+# TUI and Anex packages (2026-12-24) use the same sites as their flights above, on the user's decision:
+# TUI's robots.txt disallows /api/ (also for the flights); Anex's search host has no robots.txt.
+[sources.tui_lm]
+operator = "tui_lm"
+enabled = true
+method = "POST"
+url = "https://www.tui.pl/api/www/search/offers"
+headers = { "Accept" = "application/json" }
+max_requests_per_run = 40   # one per day + retries
+
+[sources.tui_lm.payload]
+horizon_days = 21
+nights_from = 6             # the site's own default range
+nights_to = 14
+
+# Runs only from home (403 for GitHub), after the flights: homeassistant-addon/run.sh. Switch off here.
+[sources.anex_lm]
+operator = "anex_lm"
+enabled = true
+method = "GET"
+url = "https://search.anextour.com.pl/search_tour"
+follow_redirects = true
+max_requests_per_run = 60   # ~35: one per city and country, plus pages of 100 rows
+min_delay_seconds = 1.5
+max_delay_seconds = 3.0
+
+[sources.anex_lm.payload]
+horizon_days = 21
+nights_from = 7
+nights_to = 14
+# SAMO ids from the search form: departure cities and countries.
+towns = { "1885" = "Warszawa", "1934" = "Katowice", "1889" = "Poznań", "2002" = "Gdańsk", "1888" = "Wrocław", "1887" = "Kraków", "1886" = "Łódź", "2200" = "Radom", "2213" = "Rzeszów" }
+states = { "10" = "Egipt", "9" = "Turcja" }

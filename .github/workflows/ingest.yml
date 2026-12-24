@@ -69,7 +69,7 @@ jobs:
   tui:
     if: ${{ !inputs.market_only && (inputs.sources == '' && inputs.itaka || contains(inputs.sources, 'tui')) }}
     uses: ./.github/workflows/crawl.yml
-    with: { source: tui }  # 12 requests, ~2 min
+    with: { source: tui, timeout: 15 }  # 12 requests, ~2 min; packages 21, ~3 min
     secrets: inherit
   exim:
     if: ${{ !inputs.market_only && (inputs.sources == '' && inputs.itaka || contains(inputs.sources, 'exim')) }}

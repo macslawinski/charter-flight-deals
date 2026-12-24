@@ -58,7 +58,6 @@ Check before building:
 ## Packages (flight + hotel)
 | # | Idea | Notes | Size |
 |---|---|---|---|
-| 20 | **Switch on Itaka, Exim and Sun & Fun** | Code is on `main`, off. More offers, first deals after 7 days. **Needs you:** one command, see skill `last-minute-providers` | S |
 | 21 | **Package cheaper than the flight alone** | Would be our most surprising list. Not checked: packages have no airport code for the destination, so they must be matched first | M |
 
 ## Content that brings visitors from search engines

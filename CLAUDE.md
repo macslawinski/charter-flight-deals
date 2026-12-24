@@ -49,8 +49,9 @@ In scope:
    with flights or their baseline. A deal = departs within `last_minute_days` (14), price <= the same offer's
    own average * (1 - discount_threshold) with `min_history_days` of history, not above its lowest price in the
    window, and not above the operator's own stated 30-day low.
-   Itaka, Exim and Sun & Fun packages are coded but **off in production** until the user sets the repository
-   variable `LAST_MINUTE_SOURCES`: skill `last-minute-providers`.
+   Itaka, Exim, Sun & Fun and TUI packages run only when the repository variable `LAST_MINUTE_SOURCES` names
+   them (first three on since 2026-12-24); Anex's run in the Home Assistant add-on, after its flights:
+   skill `last-minute-providers`.
 
 Out of scope (for now): operators not yet added via `add-operator`, user accounts, alerts/notifications,
 other hotels/packages, mobile app.
@@ -175,7 +176,8 @@ Cold start is expected: the first deals appear only after enough history accumul
   and the transform on synthetic data (planted deal is found; 3-day long-haul flight is dropped;
   segment with too few flights yields no deal; a 10% drop is not flagged).
 - After merging a change to code Anex runs on (`ingest/run.py`, `http_client.py`, `store.py`, `config.py`,
-  `models.py`, `sources/_common.py`, `sources/anex.py`): `homeassistant-addon/deploy.ps1` + Rebuild in HA. The
+  `models.py`, `sources/_common.py`, `sources/anex.py`; also `last_minute.py`, `sources/_packages.py`,
+  `sources/anex_lm.py`, which `anex-health` does not watch): `homeassistant-addon/deploy.ps1` + Rebuild in HA. The
   `anex-health` job in `ingest.yml` fails until then.
 - Secrets: the git pre-commit hook `.githooks/` checks what is staged. It works only after
   `git config core.hooksPath .githooks` (once per clone). Never commit with `--no-verify`.

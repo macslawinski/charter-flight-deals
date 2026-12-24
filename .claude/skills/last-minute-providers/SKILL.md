@@ -1,6 +1,6 @@
 ---
 name: last-minute-providers
-description: Fetch, check, switch on or off, repair or add a provider of last-minute packages (flight + hotel) in charter-flight-deals - r.pl, Itaka, Exim, Sun & Fun (ingest/sources/*_lm.py). Use when the user says "pobierz oferty z Itaki", "włącz last minute z ...", "wyłącz Sun & Fun", "sprawdź dostawcę", "last minute nie działa", "dodaj biuro do last minute". For flight-only operators use add-operator; for flight deals use check-deals.
+description: Fetch, check, switch on or off, repair or add a provider of last-minute packages (flight + hotel) in charter-flight-deals - r.pl, Itaka, Exim, Sun & Fun, TUI, Anex (ingest/sources/*_lm.py). Use when the user says "pobierz oferty z Itaki", "włącz last minute z ...", "wyłącz Sun & Fun", "sprawdź dostawcę", "last minute nie działa", "dodaj biuro do last minute". For flight-only operators use add-operator; for flight deals use check-deals.
 ---
 
 # Last-minute package providers
@@ -15,6 +15,8 @@ shared and lives in SQL (`compute_last_minute`, migration 029): never put provid
 | `itaka_lm` | JSON inside the listing page | 65 requests, ~6 min, 808 offers | yes, on most offers |
 | `exim_lm` | JSON search API, charters only | 21 requests, ~2 min, 352 offers | no |
 | `sunfun_lm` | GraphQL search | 60 requests, ~6 min, 437 offers | no |
+| `tui_lm` | JSON search API of the flights, charters only | 21 requests, ~3 min, 2636 offers (2026-12-24) | no |
+| `anex_lm` | HTML table of the SAMO search, charters with free seats only | 30 requests, ~2 min, 640 offers (2026-12-24, all from Poznań) | no |
 
 ## Fetch by hand (writes nothing)
 `python -m ingest.last_minute --source itaka_lm --dry-run --save-raw <file outside the repo>`
@@ -24,9 +26,11 @@ Don't repeat full crawls to debug; one is enough.
 ## Switch on / off in production
 r.pl always runs. The others run only when the GitHub repository variable `LAST_MINUTE_SOURCES` names
 them; without the variable none does. It changes production, so do it only when the user asks for it:
-- on: `gh variable set LAST_MINUTE_SOURCES --body "itaka_lm exim_lm sunfun_lm"` (list only those wanted)
+- on: `gh variable set LAST_MINUTE_SOURCES --body "itaka_lm exim_lm sunfun_lm tui_lm"` (list only those wanted)
 - off: `gh variable delete LAST_MINUTE_SOURCES`
 - state: `gh variable list`
+- `anex_lm` ignores the variable: GitHub gets 403, so it runs in the Home Assistant add-on after the flights.
+  On / off = `enabled` in `config/sources.toml`, then `homeassistant-addon/deploy.ps1` + Rebuild (skill `merge-pr`).
 
 The module must be on `main` first. The next full run picks it up (00:17 or 16:17 UTC). Nothing else changes:
 no migration, no deploy. First deals appear after 7 days of history; say so, don't fake them.

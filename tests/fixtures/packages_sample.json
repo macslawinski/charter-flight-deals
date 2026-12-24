@@ -729,5 +729,110 @@
    ],
    "2027-01-08": []
   }
+ },
+ "tui_lm": {
+  "bundle_version": 1,
+  "operator": "tui_lm",
+  "passengers": 2,
+  "fetched_for": "2026-12-24",
+  "truncated": false,
+  "fetch_error": null,
+  "days": {
+   "2026-12-31": {
+    "count": 2,
+    "offers": [
+     {
+      "hotelCode": "HRG11015",
+      "hotelName": "Royal Lagoons Aqua Park Resort & Spa",
+      "offerCode": "KTWHRG20261231172020261231202701102210L10HRG11015DZZ1AA02ROADZZ1A02FCYY",
+      "offerUrl": "/wypoczynek/egipt/hurghada/royal-lagoons-aqua-park-resort-spa-hrg11015/OfferCodeWS/KTWHRG20261231172020261231202701102210L10HRG11015DZZ1AA02ROADZZ1A02FCYY",
+      "departureDate": "31.12.2026",
+      "departureAirport": "Katowice",
+      "duration": 10,
+      "boardCode": "A",
+      "boardType": "All Inclusive",
+      "discountPerPersonPrice": "2805",
+      "currency": "zł",
+      "place": [
+       "Egipt",
+       "Hurghada"
+      ],
+      "origin": "KTW"
+     },
+     {
+      "hotelCode": "FUE11044",
+      "hotelName": "Servatur Alameda de Jandia",
+      "offerCode": "WAWFUE20261231082520261231202701111335L11FUE11044APX3UA02ROUAPX3A02FCYY",
+      "offerUrl": "/wypoczynek/wyspy-kanaryjskie/fuerteventura/servatur-alameda-de-jandia-fue11044/OfferCodeWS/WAWFUE20261231082520261231202701111335L11FUE11044APX3UA02ROUAPX3A02FCYY",
+      "departureDate": "31.12.2026",
+      "departureAirport": "Warszawa-Chopina",
+      "duration": 11,
+      "boardCode": "U",
+      "boardType": "Bez wyżywienia",
+      "discountPerPersonPrice": "4717",
+      "currency": "zł",
+      "place": [
+       "Wyspy Kanaryjskie",
+       "Fuerteventura"
+      ],
+      "origin": "WAW"
+     }
+    ]
+   }
+  }
+ },
+ "anex_lm": {
+  "bundle_version": 1,
+  "operator": "anex_lm",
+  "passengers": 2,
+  "fetched_for": "2026-12-24",
+  "truncated": false,
+  "fetch_error": null,
+  "towns": {
+   "1885": "Warszawa",
+   "1934": "Katowice",
+   "1889": "Poznań",
+   "2002": "Gdańsk",
+   "1888": "Wrocław",
+   "1887": "Kraków",
+   "1886": "Łódź",
+   "2200": "Radom",
+   "2213": "Rzeszów"
+  },
+  "states": {
+   "10": "Egipt",
+   "9": "Turcja"
+  },
+  "searches": {
+   "1889.10": [
+    {
+     "checkin": "20270105",
+     "nights": "7",
+     "hotel": "2867",
+     "room": "4",
+     "htplace": "4",
+     "meal": "6",
+     "currency": "4",
+     "converted-price-number": "3399",
+     "tour": "POZNAN-HURGHADA Egypt Fest",
+     "hotel_name": "Empire Hotel Aqua Park (Ex. Triton Empire Hotel Hurghada) 3*** (Hurghada)",
+     "board": "All Inclusive"
+    },
+    {
+     "checkin": "20270105",
+     "nights": "14",
+     "hotel": "2867",
+     "room": "4",
+     "htplace": "4",
+     "meal": "6",
+     "currency": "4",
+     "converted-price-number": "8151",
+     "tour": "POZNAN-HURGHADA Egypt Fest",
+     "hotel_name": "Empire Hotel Aqua Park (Ex. Triton Empire Hotel Hurghada) 3*** (Hurghada)",
+     "board": "All Inclusive"
+    }
+   ],
+   "1889.9": []
+  }
  }
 }
