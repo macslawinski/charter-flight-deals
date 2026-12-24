@@ -329,13 +329,15 @@ def render_feed(payload: dict[str, Any], name: str = "", path: str = "/", **only
         since = datetime.fromisoformat(d.get("deal_since") or d["as_of"]).replace(hour=6, tzinfo=UTC)
         title = (f"{d['origin_name']} – {d['dest_name']} za {zl(d['current_price'])} "
                  f"(−{d['discount_pct']:.0f}%)")
+        bag = d.get("bag_fee") or 0  # counted in the deal rule (migration 032)
+        with_bag = " z bagażem" if bag else ""
         anchor = "lot-" + re.sub(r"[^A-Za-z0-9-]", "_", d["flight_key"])
         desc = (f"Wylot {d['outbound_date']}, powrót {d['return_date']}, {stay(d['stay_days'])}, "
-                f"{op_name(d['operator'])}. {zl(d['current_price'])} ≤ "
-                f"{1 - payload['params']['discount_threshold']:.2f} × {zl(d['baseline_used'])} "
+                f"{op_name(d['operator'])}. {zl(d['current_price'] + bag)}{with_bag} ≤ "
+                f"{1 - payload['params']['discount_threshold']:.2f} × {zl(d['baseline_used'] + bag)} "
                 f"({'mediana' if payload['params'].get('baseline_stat') == 'median' else 'średnia'} "
                 f"z {d['baseline_flights']} lotów)."
-                + (f" Do ceny dolicz {zl(d['bag_fee'])} za bagaż rejestrowany." if d.get("bag_fee") else ""))
+                + (f" Do ceny {zl(d['current_price'])} dolicz {zl(bag)} za bagaż rejestrowany." if bag else ""))
         items.append(f"""  <item>
     <title>{escape(title)}</title>
     <link>{SITE_URL}/#{escape(anchor)}</link>
