@@ -334,7 +334,8 @@ def render_feed(payload: dict[str, Any], name: str = "", path: str = "/", **only
                 f"{op_name(d['operator'])}. {zl(d['current_price'])} ≤ "
                 f"{1 - payload['params']['discount_threshold']:.2f} × {zl(d['baseline_used'])} "
                 f"({'mediana' if payload['params'].get('baseline_stat') == 'median' else 'średnia'} "
-                f"z {d['baseline_flights']} lotów).")
+                f"z {d['baseline_flights']} lotów)."
+                + (f" Do ceny dolicz {zl(d['bag_fee'])} za bagaż rejestrowany." if d.get("bag_fee") else ""))
         items.append(f"""  <item>
     <title>{escape(title)}</title>
     <link>{SITE_URL}/#{escape(anchor)}</link>

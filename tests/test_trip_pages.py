@@ -45,6 +45,8 @@ def test_budget_page_shows_one_item_per_destination_and_survives_no_flights():
     assert "do 1500 zł z bagażem polecisz w <b>1 miejsce</b>" in html and "2500 zł w <b>2 miejsca</b>" in html
     assert html.count('<li class="offer"') == 3 and html.count(" hidden><div>") == 1
     assert "nie mamy żadnych lotów" in trip_pages.render_budget([], AS_OF)
+    unknown_bag = {**row(THU, "100", op="tui"), "zone": None}  # must not pass for a price with a bag
+    assert trip_pages.trip_pages([*rows, unknown_bag], AS_OF) == trip_pages.trip_pages(rows, AS_OF)
 
 
 def test_home_page_menu_has_every_page_of_the_generated_menu():
