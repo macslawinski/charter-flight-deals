@@ -16,7 +16,8 @@ Zakres i reguły biznesowe: `CLAUDE.md`.
    loty do `flights`, a dzienna cena do `price_snapshots` (cena za osobę w PLN, tam i z powrotem).
 3. **Transformacja** (SQL) — średnia krocząca z 30 dni dla segmentu (operator + lotnisko wylotu +
    cel + miesiąc wylotu), filtr sensownej długości pobytu, reguła okazji: cena ≤ 85% średniej
-   i ≤ 85% wcześniejszej średniej ceny tego samego lotu.
+   i ≤ 85% wcześniejszej średniej ceny tego samego lotu. Gdy biuro dolicza bagaż do każdej rezerwacji (TUI),
+   wszystkie te ceny są liczone z bagażem.
 4. **Strona** (`web/`) — statyczna lista okazji z dowodem, np.
    `1 249 zł ≤ 0,85 × 1 612 zł = 1 370 zł → 22,5% poniżej średniej (14 lotów, 312 obserwacji)`.
 

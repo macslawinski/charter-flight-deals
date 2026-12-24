@@ -52,6 +52,10 @@ hist as (  -- distinct snapshot dates of the segment inside the window (010)
 own as (  -- the flight's own window average (018): must be beaten by the threshold too
     select flight_avg as own_avg from per_flight where flight_key = '{{flight_key}}'
 ),
+bag as (  -- surcharge the operator adds to every booking (032); 0 = bag in the listed price
+    select coalesce((select b.fee_pln from bag_fees b join target t on t.operator = b.operator
+                     join destinations d on d.iata = t.dest_iata and d.zone = b.zone), 0) as fee
+),
 cur as (
     select price_last as current_price
     from price_snapshots
@@ -63,16 +67,17 @@ select t.flight_key, t.stay_days, t.min_stay,
        cur.current_price,
        round(b.b_avg, 2) as baseline_avg,
        round(b.b_median::numeric, 2) as baseline_median,
-       round(case when p.baseline_stat = 'median' then b.b_median::numeric else b.b_avg end
-             * (1 - p.discount_threshold), 2) as threshold_price,
-       round(100 * (1 - cur.current_price
-             / nullif(case when p.baseline_stat = 'median' then b.b_median::numeric else b.b_avg end, 0)), 2)
+       bag.fee as bag_fee,
+       round((case when p.baseline_stat = 'median' then b.b_median::numeric else b.b_avg end + bag.fee)
+             * (1 - p.discount_threshold) - bag.fee, 2) as threshold_price,
+       round(100 * (1 - (cur.current_price + bag.fee)
+             / nullif(case when p.baseline_stat = 'median' then b.b_median::numeric else b.b_avg end + bag.fee, 0)), 2)
              as discount_pct,
        b.n_flights, b.n_obs, (b.n_flights >= p.min_baseline_flights) as enough_flights,
        hist.n_days, (hist.n_days >= p.min_history_days) as enough_history,
        win.w_start, win.w_end,
        round(own.own_avg, 2) as own_avg,
-       round(100 * (1 - cur.current_price / nullif(own.own_avg, 0)), 2) as own_drop_pct,
-       (cur.current_price <= own.own_avg * (1 - p.discount_threshold)) as own_drop_ok  -- null = no own history = no deal
-from target t cross join cur cross join baseline b cross join hist cross join p cross join win
+       round(100 * (1 - (cur.current_price + bag.fee) / nullif(own.own_avg + bag.fee, 0)), 2) as own_drop_pct,
+       (cur.current_price + bag.fee <= (own.own_avg + bag.fee) * (1 - p.discount_threshold)) as own_drop_ok  -- null = no own history = no deal
+from target t cross join cur cross join baseline b cross join hist cross join p cross join win cross join bag
 left join own on true;

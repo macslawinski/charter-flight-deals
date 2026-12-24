@@ -334,7 +334,7 @@ def render_best(best: list[dict[str, Any]], as_of: date) -> str:
     items = "".join(
         f'<li class="offer"><div><h2><a href="/#lot-{re.sub("[^A-Za-z0-9-]", "_", d["flight_key"])}">{escape(d["origin_name"])} – {escape(d["dest_name"])}</a></h2>'
         f'<p class="when">{best_dates(d)}, {escape(op_name(d["operator"]))}</p>'
-        f'<p class="fares"><span>zwykle {zl(d["baseline_used"])}</span>'
+        f'<p class="fares"><span>zwykle {zl(d["baseline_used"] + (d.get("bag_fee") or 0))}{" z bagażem" if d.get("bag_fee") else ""}</span>'
         f'{f"<span>+ {zl(d['bag_fee'])} za bagaż rejestrowany</span>" if d.get("bag_fee") else ""}</p></div>'
         f'<p class="gap"><small>−{d["discount_pct"]:.0f}%</small><b>{zl(d["current_price"])}</b><small>za osobę</small></p></li>'
         for d in best)

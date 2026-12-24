@@ -25,6 +25,13 @@ def test_bag_fee_only_tui_and_unknown_stays_unknown():
     assert bag_fee("tui", None) is None and bag_fee("new_operator", "short") is None
 
 
+def test_bag_fees_table_matches_the_amounts_on_the_pages(db):  # noqa: F811
+    table = {(op, zone): fee for op, zone, fee in db.execute("select operator, zone, fee_pln from bag_fees")}
+    zones = [z for (z,) in db.execute("select zone from zones")]
+    for op in OPERATORS:
+        assert [table.get((op, z), 0) for z in zones] == [bag_fee(op, z) for z in zones], op
+
+
 def test_same_flight_compares_with_bag_and_skips_unknown_operators():
     rows = [row(OUT, "1000", op="tui"), row(OUT, "1100"), row(OUT, "1500"), row(OUT, "500", op="new_operator"),
             row(date(2027, 1, 11), "900")]  # another day: not the same flight

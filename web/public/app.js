@@ -126,6 +126,19 @@ function progressRow(label, value, max, text) {
 
 // ---------- deals ----------
 
+// The deal rule counts a bag the operator adds to every booking (TUI, migration 032), so the proof shows
+// all its prices with that bag. The card itself keeps the price the operator lists.
+function proofPrices(deal) {
+  if (!deal.bag_fee) return deal;
+  const add = (v) => (v == null ? v : v + deal.bag_fee);
+  const out = { ...deal, history: deal.history?.map((p) => ({ ...p, price: add(p.price), segment_avg: add(p.segment_avg) })) };
+  for (const k of ["current_price", "baseline_used", "baseline_avg", "baseline_median", "threshold_price", "own_avg"]) out[k] = add(deal[k]);
+  return out;
+}
+
+const bagNote = (deal) => (deal.bag_fee
+  ? `Wszystkie ceny w wyliczeniu są z bagażem rejestrowanym (+ ${money(deal.bag_fee)}), bo ${operatorInfo(deal.operator).name} dolicza go do każdej rezerwacji.` : null);
+
 function ruler(deal) {
   const lo = Math.min(deal.current_price, deal.threshold_price) * 0.9;
   const hi = deal.baseline_used * 1.12;  // room for the centered average label near the right edge
@@ -334,7 +347,7 @@ function lastMinute(deal) {
 
 // "Podobne loty zwykle 2 100 zł": the finding in plain words; the full formula is one tap away.
 function usual(deal) {
-  return el("p", { class: "usual" }, "Podobne loty kosztują zwykle ", el("b", {}, money(deal.baseline_used)),
+  return el("p", { class: "usual" }, `${deal.bag_fee ? "Z bagażem podobne" : "Podobne"} loty kosztują zwykle `, el("b", {}, money(deal.baseline_used)),
     deal.own_avg == null ? "." : [", a ten dotąd średnio ", el("b", {}, money(deal.own_avg)), "."]);
 }
 
@@ -370,6 +383,7 @@ function stripParts(deal, data) {
   const op = operatorInfo(deal.operator);
   const direct = offerUrl(deal);
   const href = direct ?? op.url;
+  const priced = proofPrices(deal);
   return [
     el("div", { class: "strip-route" },
       el("span", { "aria-hidden": "true" }, deal.origin_iata),
@@ -380,14 +394,15 @@ function stripParts(deal, data) {
       el("h3", {}, `${deal.origin_name} – ${deal.dest_name}`, deal.dest_country ? `, ${deal.dest_country}` : "",
         deal.deal_since === deal.as_of ? el("span", { class: "badge" }, "nowa") : null),
       el("p", { class: "when" }, dates(deal) + leave(deal), lastMinute(deal), lowestEver(deal)),
-      usual(deal),
+      usual(priced),
       also(deal),
       el("details", { class: "more" },
         el("summary", {}, "Dlaczego to okazja: wyliczenie i historia ceny"),
-        equation(deal, params),
-        ruler(deal),
-        proof(deal, params),
-        historyChart(deal),
+        deal.bag_fee ? el("p", { class: "proof" }, bagNote(deal)) : null,
+        equation(priced, params),
+        ruler(priced),
+        proof(priced, params),
+        historyChart(priced),
         afterDeal(deal, data.after_deal),
         market(deal, params),
         deal.route_slug ? el("p", { class: "route-link" },
@@ -706,8 +721,9 @@ function renderArchive(data) {
 // ---------- worked example: today's top deal, step by step ----------
 
 function renderExample(data) {
-  const x = [...data.deals].sort(SORTS.discount)[0];
-  if (!x) return;
+  const top = [...data.deals].sort(SORTS.discount)[0];
+  if (!top) return;
+  const x = proofPrices(top);
   const p = data.params;
   const factor = num.format(1 - p.discount_threshold);
   const thr = pct.format(p.discount_threshold * 100);
@@ -716,6 +732,7 @@ function renderExample(data) {
   const steps = [
     `Lot ${x.origin_name} – ${x.dest_name} w ${operatorInfo(x.operator).name}, ${fullDate.format(d(x.outbound_date))}` +
       `${x.stay_days != null ? `, ${days(x.stay_days)}` : ""}. Porównujemy go z lotami tego samego biura na tej trasie z wylotem w miesiącu: ${month}.`,
+    bagNote(x),
     `Z dni ${fullDate.format(d(x.window_start))} – ${fullDate.format(d(x.window_end))} mamy ${plural(x.baseline_obs, "odczyt", "odczyty", "odczytów")} cen ` +
       `takich lotów (${plural(x.baseline_flights, "lot", "loty", "lotów")}). Najpierw liczymy średnią każdego lotu, potem ${stat.acc} z tych średnich: ${money(x.baseline_used)}.`,
     `Próg okazji: ${factor} × ${money(x.baseline_used)} = ${money(x.threshold_price)}.`,

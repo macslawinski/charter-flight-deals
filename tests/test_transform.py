@@ -124,6 +124,24 @@ def test_ten_percent_drop_is_not_flagged(db):
     assert deals(db) == {}
 
 
+def test_mandatory_bag_fee_counts_in_both_comparisons(db):
+    # 032: 1340 is under 0.85 * 1600 = 1360, but 1340 + 140 is over 0.85 * (1600 + 140) = 1479.
+    keys = segment(db, 6)
+    today = "update price_snapshots set price_last = %s where flight_key = %s and snapshot_date = %s"
+    db.execute(today, (1340, keys[0], D))
+    assert list(deals(db)) == [keys[0]]  # bag included in the price: the rule is unchanged
+    db.execute("insert into bag_fees (operator, zone, fee_pln) values ('test', 'long', 140)")
+    assert deals(db) == {}
+    db.execute(today, (1339, keys[0], D))
+    d = deals(db)[keys[0]]  # prices stay as listed, the percentages are with the bag
+    assert (d["current_price"], d["baseline_used"], d["own_avg"]) == (1339, 1600, 1600)
+    assert (d["threshold_price"], d["discount_pct"], d["own_drop_pct"]) == (1339, 15, 15)
+    # Far below the segment now, yet its own price with the bag fell by less than 15%.
+    db.execute("update price_snapshots set price_last = 3000 where flight_key = any(%s)", (keys[1:],))
+    db.execute(today, (1340, keys[0], D))
+    assert deals(db) == {}
+
+
 def test_exactly_at_threshold_is_a_deal(db):
     keys = segment(db, 6)
     db.execute("update price_snapshots set price_last = 1360 where flight_key = %s and "

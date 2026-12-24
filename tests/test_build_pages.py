@@ -60,6 +60,15 @@ def test_json_cannot_close_the_script_tag():
     assert "</" not in script and json.loads(script)
 
 
+def test_feed_shows_the_rule_with_the_bag_it_was_counted_with():
+    deal = {"flight_key": "tui|x", "as_of": "2026-12-24", "origin_name": "Poznań", "dest_name": "Teneryfa", "current_price": 1800.0,
+            "discount_pct": 15.92, "outbound_date": "2026-12-31", "return_date": "2027-01-07", "stay_days": 7, "operator": "tui",
+            "baseline_used": 2167.33, "baseline_flights": 9, "bag_fee": 140}
+    feed = build_pages.render_feed({"generated_at": "2026-12-24T09:00:00Z", "params": {"discount_threshold": 0.15}, "deals": [deal]})
+    text = feed.replace("\u00a0", " ")
+    assert "1 940 zł z bagażem ≤ 0.85 × 2 307 zł" in text and "Do ceny 1 800 zł dolicz 140 zł" in text
+
+
 def test_build_writes_pages_index_feed_sitemap(tmp_path):
     rows = [row(date(2027, 1, 10), "999"), row(date(2027, 1, 12), "899", dest="SSH", name="Szarm el-Szejk")]
     payload = {"generated_at": "2026-12-04T09:00:00Z", "as_of": "2026-12-04",

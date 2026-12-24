@@ -131,6 +131,9 @@ flights, so a shared baseline would count one flight twice.)
 **and** the flight's own price dropped too: `current_price <= own_avg * (1 - discount_threshold)`, where
 `own_avg` is the same flight's average over the same window; no own history = no deal (since 2026-12-02,
 migration 018: 45 of 133 deals were flights whose price never moved, only cheaper than the month's mix).
+A checked-bag surcharge the operator adds to every booking (only TUI: table `bag_fees`, same amounts in
+`ingest/baggage.py`) is added to all prices on both sides of both comparisons (since 2026-12-24, migration
+032). Stored prices stay as listed; `threshold_price` is the highest listed price that is still a deal.
 
 **Proof** shown for every deal: current price, baseline (avg and median), threshold price,
 discount %, number of flights and observations in the baseline, window dates. Example:
