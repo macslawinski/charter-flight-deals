@@ -46,9 +46,9 @@ Two modes — pick from the situation:
 6. **Write config + code**:
    - `config/sources.toml`: url, method, headers (non-secret), payload template, `enabled = true` only
      once the parser tests pass.
-   - `ingest/sources/r_pl.py`: `build_requests()` (the set of requests per run — keep it within
-     `max_requests_per_run`) and `parse()`. Validate required fields and raise `ParseError` with the
-     offending path instead of guessing defaults — a loud failure is cheaper than garbage in
+   - `ingest/sources/r_pl.py`: `crawl()` (sends the requests of one run, within
+     `max_requests_per_run`, and returns the raw bundle) and `parse()`. Validate required
+     fields and raise `ParseError` with the offending path instead of guessing defaults — a loud failure is cheaper than garbage in
      `price_snapshots`, which would silently poison the baselines.
    - Tests in `tests/test_r_pl.py` against the fixture: field mapping, one-way handling, flight_key,
      and a malformed-input case that raises `ParseError`.

@@ -4,7 +4,8 @@ Drafted 2026-12-02. One operator at a time, same pattern as Itaka (`ingest/sourc
 No schema change needed: segments are already per operator (migration 006).
 
 **Status 2026-12-02: plan done.** TUI (#88), Exim (#89) and Anex (#90) are merged and on production;
-Coral and Grecos rejected. Left: `check-deals` on ~2026-12-09, permission e-mails.
+Coral and Grecos rejected. The first TUI and Exim deals were checked on 2026-12-13;
+Anex has none, because its prices never change (`ROADMAP.md`). Left: permission e-mails.
 
 ## Candidates
 | Order | Operator | Flight-only sale | Status |
@@ -84,7 +85,8 @@ through a public search.
 - Still include Anex in the permission e-mails before going public.
 
 ## Steps per operator
-Done for TUI, Exim and Anex (2026-12-02) except the `check-deals` part of step 7 (due ~2026-12-09).
+Record of how TUI, Exim and Anex were added (2026-12-02). For a new operator follow the skill `add-operator`,
+which is kept current: the CI jobs and shared parser helpers have changed since.
 
 1. [x] **Discovery** (skill `rpl-discover`, Claude in Chrome, new tab): find the flight-only search endpoint in
    network requests; note pagination, request count for a full crawl, required cookies/headers.
@@ -101,7 +103,7 @@ Done for TUI, Exim and Anex (2026-12-02) except the `check-deals` part of step 7
    Query after the first dry run: destinations in the parsed offers without a row.
 6. [x] **Workflow**: own job in `.github/workflows/ingest.yml` with `continue-on-error`, like `itaka`;
    add it to the deploy job's `needs`. Frontend: per-operator `staleAfterHours` in `web/public/app.js`.
-7. [ ] **Verify**: `python -m ingest.run --source <op> --dry-run`, one real run, `ruff check .`, `pyright`,
+7. [x] **Verify**: `python -m ingest.run --source <op> --dry-run`, one real run, `ruff check .`, `pyright`,
    `pytest`; after ~7 days of history run `check-deals` (cold start: no deals for this operator before that).
 8. [x] **Docs**: CLAUDE.md scope line + data source note; this file's status column.
 
@@ -109,8 +111,8 @@ Done for TUI, Exim and Anex (2026-12-02) except the `check-deals` part of step 7
 - **Actions minutes**: repo is public since ~end of Nov 2026, so standard runners are free. Itaka back to
   2×/day: **done** (2026-12-02).
 - **Same physical flight, several operators**: TUI, Coral, r.pl and Itaka often sell seats on the same
-  Enter Air flight. Baselines are per operator, so no double counting; the page may show the same flight
-  2–3×. Open decision: group by (origin, dest, dates, flight_no) and show the cheapest operator + others.
+  Enter Air flight. Baselines are per operator, so no double counting; the page groups them into one card
+  (question 1 below), and `/ten-sam-lot` compares the prices.
 - **Legal** (still to do): same as r.pl: ask each operator for permission or an official feed before promoting the site.
   The repo being public makes this more pressing.
 - **Politeness**: one request at a time per site, random delay, cap per run, stop on 403.
