@@ -7,4 +7,7 @@ if [ ! -f "$ENV_FILE" ]; then
 fi
 ln -sf "$ENV_FILE" /app/.env
 cd /app || exit 1
-exec python -u -m ingest.run --source anex
+python -u -m ingest.run --source anex || exit $?
+# Last-minute packages of the same site: only after a clean flights crawl (a 403 must stop everything).
+# Off = enabled = false in [sources.anex_lm], config/sources.toml, then deploy.ps1 + Rebuild.
+exec python -u -m ingest.last_minute --source anex_lm

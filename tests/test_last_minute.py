@@ -16,7 +16,7 @@ from ingest import last_minute as lm
 from ingest.config import load_settings
 from ingest.http_client import BlockedError
 from ingest.models import ParseError
-from ingest.sources import exim_lm, itaka_lm, r_pl_lm, sunfun_lm
+from ingest.sources import anex_lm, exim_lm, itaka_lm, r_pl_lm, sunfun_lm, tui_lm
 
 SAMPLE = json.loads((Path(__file__).parent / "fixtures/r_pl_lm_sample.json").read_text("utf-8"))
 PACKAGES = json.loads((Path(__file__).parent / "fixtures/packages_sample.json").read_text("utf-8"))
@@ -108,6 +108,11 @@ def one_day(name):
      ("DJERBA SUN BEACH EX SUN CLUB", "Tunezja, Djerba, Midoun", 7, "All inclusive", ["Katowice"])),
     ("sunfun_lm", "sunfun|161868|2027-01-07|8|Warszawa|SRPV.AI", 2611, None,
      ("Albatros Aqua Park Hurghada", "Egipt, Hurghada", 7, "ALL INCLUSIVE", ["Warszawa"])),
+    ("tui_lm", "tui|HRG11015|2026-12-31|10|KTW|DZZ1.A", 2805, None,
+     ("Royal Lagoons Aqua Park Resort & Spa", "Egipt, Hurghada", 10, "All Inclusive", ["Katowice"])),
+    ("anex_lm", "anex|2867|2027-01-05|7|Poznań|4-4.6", Decimal("1699.5"), None,
+     ("Empire Hotel Aqua Park (Ex. Triton Empire Hotel Hurghada)", "Egipt, Hurghada", 7, "All Inclusive",
+      ["Poznań"])),
 ])
 def test_provider_sample(name, key, price, low, shown):
     provider: Any = lm.PROVIDERS[name]
@@ -118,7 +123,7 @@ def test_provider_sample(name, key, price, low, shown):
     details, stated_low = provider.fetch_details(None, None, [o])[key]
     assert stated_low == low
     assert tuple(details[k] for k in ("name", "place", "nights", "board", "airports")) == shown
-    assert details["url"].startswith("https://www.")
+    assert details["url"].startswith(("https://www.", anex_lm.SITE + "?"))
 
 
 @pytest.mark.parametrize(("name", "change", "message"), [
@@ -129,17 +134,23 @@ def test_provider_sample(name, key, price, low, shown):
     ("exim_lm", lambda r: r["tour"].update(rooms=[]), "unexpected shape"),
     ("sunfun_lm", lambda r: r["defaultSearchTerm"].update(currency="CZK"), "price in CZK"),
     ("sunfun_lm", lambda r: r["rooms"][0].update(variants=[]), "unexpected shape"),
+    ("tui_lm", lambda r: r.update(currency="€"), "price in €"),
+    ("tui_lm", lambda r: r.update(departureDate="01.01.2027"), "departs 01.01.2027"),
+    ("tui_lm", lambda r: r.update(discountPerPersonPrice=""), "bad price"),
+    ("tui_lm", lambda r: r.update(offerCode=r["offerCode"][:-2] + "MM"), "not a charter"),
+    ("anex_lm", lambda r: r.update(currency="3"), "price in currency 3"),
+    ("anex_lm", lambda r: r.update(hotel="1&x=2"), "unexpected shape"),
 ])
 def test_provider_fails_loudly(name, change, message):
     bundle = copy.deepcopy(PACKAGES[name])
-    day = next(iter(bundle["days"].values()))
-    change((day["tours"] if name == "exim_lm" else day)[0])
+    day = next(iter(bundle["searches" if name == "anex_lm" else "days"].values()))
+    change(day[{"exim_lm": "tours", "tui_lm": "offers"}[name]][0] if isinstance(day, dict) else day[0])
     with pytest.raises(ParseError, match=message):
         lm.PROVIDERS[name].parse(bundle)
 
 
 @pytest.mark.parametrize(("name", "field"), [
-    ("itaka_lm", "url"), ("exim_lm", "detailUrl"), ("sunfun_lm", "url")])
+    ("itaka_lm", "url"), ("exim_lm", "detailUrl"), ("sunfun_lm", "url"), ("tui_lm", "offerUrl")])
 def test_offer_link_stays_on_the_operators_site(name, field):
     provider: Any = lm.PROVIDERS[name]
     offer = provider.parse(PACKAGES[name])[0]
@@ -206,6 +217,55 @@ def test_sunfun_pages_and_days_without_flights():
     assert got["days"] == {"2027-01-08": []} and not got["truncated"]
     client, _ = fake(answer([], None, "Something else"))
     assert sunfun_lm.crawl(client, one_day("sunfun_lm"), date(2027, 1, 7))["truncated"]
+
+
+def test_tui_asks_for_charters_of_one_day_on_one_page():
+    row = PACKAGES["tui_lm"]["days"]["2026-12-31"]["offers"][0]
+    offer = {**row, "breadcrumbs": [{"label": x} for x in row["place"]], "gallery": ["photo"],
+             "departureFlight": {"departure": {"airportCode": row["origin"]}}}
+    client, asked = fake({"pagination": {"totalResults": 1}, "offers": [offer]})
+    got = tui_lm.crawl(client, one_day("tui_lm"), date(2026, 12, 30))
+    assert got["days"] == {"2026-12-31": {"count": 1, "offers": [row]}} and not got["truncated"]
+    assert (asked[0]["departureDateFrom"], asked[0]["departureDateTo"]) == ("31.12.2026", "31.12.2026")
+    assert asked[0]["filters"] == [{"filterId": "flight_category", "selectedValues": ["GT03#TUZ-CHART"]}]
+    got["days"]["2026-12-31"]["count"] = 2
+    with pytest.raises(ParseError, match="got 1 of 2"):
+        tui_lm.parse(got)
+
+
+def anex_page(rows, pages=1):
+    """The site's markup, cut to what is read."""
+    trs = "".join(
+        '<tr class="price_info" ' + " ".join(f'data-{a}="{r[a]}"' for a in anex_lm._ATTRS[:-2]) + ">"
+        f'<td></td><td>15:05</td><td class="tour"> {r["tour"]} </td><td>{r["nights"]}</td>'
+        f'<td><a href="x">{r["hotel_name"].replace(" (Hurghada)", "</a> (Hurghada)")}</td><td></td>'
+        f'<td> {r["board"]} </td><td>Room <script type="text/html"><p>26 m2</p></script></td>'
+        f'<td><span data-converted-price-number="{r["converted-price-number"]}" data-currency="4">3</span></td></tr>'
+        for r in rows)
+    pager = "".join(f'<span class="page" data-page="{n}">{n}</span>' for n in range(1, pages + 1))
+    return f"samo.jQuery('#x').ehtml({json.dumps(f'<table>{trs}</table>{pager}' if rows else 'No data')});"
+
+
+def test_anex_reads_every_page_and_skips_scheduled_flights():
+    rows = PACKAGES["anex_lm"]["searches"]["1889.10"]
+    source = one_day("anex_lm")
+    source = replace(source, payload={**source.payload, "towns": {"1889": "Poznań", "1886": "Łódź"}})
+    client, asked = fake(anex_page(rows[:1], 2),
+                         anex_page([rows[1], {**rows[0], "tour": "POZNAN-HURGHADA (REGULAR)"}], 2),
+                         anex_page([]), f'args":["{anex_lm.NO_FLIGHTS}.",""]', anex_page([]))
+    got = anex_lm.crawl(client, source, date(2027, 1, 4))
+    assert not got["truncated"]
+    assert got["searches"] == {"1889.10": rows, "1889.9": [], "1886.10": [], "1886.9": []}
+    assert [(a["TOWNFROMINC"], a["STATEINC"], a["PRICEPAGE"]) for a in asked] == [
+        ("1889", "10", "1"), ("1889", "10", "2"), ("1889", "9", "1"), ("1886", "10", "1"), ("1886", "9", "1")]
+    assert (asked[0]["CHECKIN_BEG"], asked[0]["CHECKIN_END"], asked[0]["FREIGHT"]) == ("20270105", "20270105", "1")
+
+
+@pytest.mark.parametrize("answer", ["<html>new site</html>", 'x.ehtml("<table></table>")'])
+def test_anex_stops_when_the_page_changes(answer):
+    client, asked = fake(answer)
+    got = anex_lm.crawl(client, one_day("anex_lm"), date(2027, 1, 4))
+    assert got["truncated"] and "ParseError" in got["fetch_error"] and len(asked) == 1
 
 
 # ---------- the rule ----------

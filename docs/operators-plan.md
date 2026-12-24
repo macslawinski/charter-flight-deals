@@ -30,10 +30,10 @@ through a public search.
 | Operator | Verdict |
 |---|---|
 | r.pl | live |
-| Itaka, Exim Tours, Sun & Fun (Blue Style) | **coded, off in production** (`ingest/sources/{itaka,exim,sunfun}_lm.py`) |
+| Itaka, Exim Tours, Sun & Fun (Blue Style) | switched on 2026-12-24 (`ingest/sources/{itaka,exim,sunfun}_lm.py`) |
 | Join UP! | no: ticket search needs a login; robots.txt forbids addresses with a query, so no package search |
-| TUI | no: robots.txt forbids `/api/`; the last-minute page alone shows ~20 offers, too few for a price history |
-| Anex Tour | no: robots.txt forbids addresses with a query |
+| TUI | coded (`tui_lm.py`): charter packages from the same API as its flights. robots.txt forbids `/api/`, for both; the user decided on 2026-12-24 to fetch packages like the flights. Ask for both in the permission e-mail |
+| Anex Tour | coded (`anex_lm.py`), runs from Home Assistant: search.anextour.com.pl, like the flights (that host has no robots.txt; the one of anextour.com.pl forbids addresses with a query) |
 | Coral Travel (also Wezyr) | no: anti-bot page for our client |
 | Nekera (Enter Air group) | no: 13 one-way flights sold by phone; robots.txt forbids its offer pages |
 | Grecos | not now: its certificate chain does not verify; Greece and Cyprus, so little to sell in winter |

@@ -55,8 +55,8 @@ Testy bazy używają `cfd_local` i są pomijane, gdy Postgres nie działa. W CI 
 | `python -m ingest.run --dry-run` | pobiera dane z r.pl, parsuje, niczego nie zapisuje |
 | `python -m ingest.run --dry-run --save-raw data/r_pl_raw.json` | j.w. + zapisuje surowy plik |
 | `python -m ingest.run --source tui` | inny operator: `itaka`, `tui`, `exim`, `anex` |
-| `python -m ingest.last_minute --dry-run` | last minute z hotelem (r.pl, PoC): pobiera i parsuje, niczego nie zapisuje; `--source itaka_lm`, `exim_lm` albo `sunfun_lm` dla pozostałych biur |
-| `gh variable set LAST_MINUTE_SOURCES --body "itaka_lm exim_lm sunfun_lm"` | włącza te biura w produkcji (domyślnie wyłączone); wyłącza je `gh variable delete LAST_MINUTE_SOURCES` |
+| `python -m ingest.last_minute --dry-run` | last minute z hotelem (r.pl, PoC): pobiera i parsuje, niczego nie zapisuje; `--source itaka_lm`, `exim_lm`, `sunfun_lm`, `tui_lm` albo `anex_lm` dla pozostałych biur |
+| `gh variable set LAST_MINUTE_SOURCES --body "itaka_lm exim_lm sunfun_lm tui_lm"` | włącza te biura w produkcji (domyślnie wyłączone); wyłącza je `gh variable delete LAST_MINUTE_SOURCES`. Anex działa z dodatku w Home Assistant |
 | `python -m ingest.run` | pobiera i zapisuje do bazy z `DATABASE_URL` |
 | `python -m ingest.run --from-file plik.json` | zapisuje do bazy dane z zapisanego pliku |
 
