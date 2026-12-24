@@ -3,10 +3,10 @@
 Written 2026-12-23. A list to choose from, not a plan.
 
 **Status 2026-12-24** (PRs #125, #126), the tables below are unchanged:
-- **Done:** 1–8, 10–13, 16–18, old prices (`compact_old_prices`, migration 031), missing names (migration 030,
+- **Done:** 1–8, 10–13, 16–18, 20, 21, old prices (`compact_old_prices`, migration 031), missing names (migration 030,
   except airline SE, which we could not identify), install on the phone.
 - **Partly:** 14, only the checked bag (`ingest/baggage.py`); cabin bag and meal not checked.
-- **Open:** 9, 15, 19, 20 (coded, off), 21, 22, 23, the "Wrong price?" link.
+- **Open:** 9, 15, 19, 22, 23, the "Wrong price?" link.
 
 Figures come from the production database on 2026-12-23 (about seven weeks of prices, one season).
 
@@ -58,7 +58,6 @@ Check before building:
 ## Packages (flight + hotel)
 | # | Idea | Notes | Size |
 |---|---|---|---|
-| 21 | **Package cheaper than the flight alone** | Would be our most surprising list. Not checked: packages have no airport code for the destination, so they must be matched first | M |
 
 ## Content that brings visitors from search engines
 | # | Idea | Notes | Size |

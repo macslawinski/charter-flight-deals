@@ -30,13 +30,13 @@
   <div class="topbar">
     <p class="brand"><span class="brand-mark" aria-hidden="true"></span>Czarterowe okazje</p>
     <nav class="topnav" aria-label="Sekcje">
+      <a href="/last-minute">Last minute z hotelem</a>
       <a href="/gdzie-polece">Gdzie polecę</a>
       <a href="/ten-sam-lot">Ten sam lot taniej</a>
       <a href="/kupic-czy-czekac">Kiedy kupić</a>
       <a href="/trasy/">Trasy</a>
-      <a href="#last-minute">Last minute</a>
-      <a href="#archiwum">Archiwum</a>
-      <a href="#jak-liczymy">Jak liczymy</a>
+      <a href="/archiwum">Archiwum</a>
+      <a href="/jak-liczymy">Jak liczymy</a>
     </nav>
   </div>
 
@@ -50,7 +50,7 @@
     </p>
     <p class="lede">Kilka razy dziennie sprawdzamy ceny samych przelotów (bez hotelu) w czarterach
       Rainbow, Itaki, TUI, Exim Tours i Anex Tour i porównujemy je z ceną podobnych lotów tego samego biura z ostatniego miesiąca. Przy każdej okazji pokazujemy
-      całe wyliczenie, więc każdą można sprawdzić samodzielnie.</p>
+      całe wyliczenie, więc każdą można sprawdzić samodzielnie. <a href="/jak-liczymy">Jak liczymy i częste pytania</a></p>
   </header>
 
   <section class="status" aria-live="polite" id="status">
@@ -114,74 +114,9 @@
     <nav class="pager" id="pager" aria-label="Strony okazji" hidden></nav>
   </main>
 
-  <section class="method last-minute" id="last-minute">
-    <h2>Last minute z hotelem</h2>
-    <p>Wyjazdy z hotelem i przelotem z Polski, z wylotem w ciągu 14 dni. Napis „last minute” w biurze znaczy tylko,
-      że wylot jest blisko. Tu trafia oferta, która naprawdę staniała: kosztuje co najmniej 15% mniej niż jej własna
-      średnia z 30 dni i w tym czasie nie była tańsza.</p>
-    <div class="status" id="lm-status"><p>Brak danych o ofertach last minute.</p></div>
-    <ol class="strips" id="lm-list"></ol>
-  </section>
-
   <aside class="ad-slot" aria-label="Reklama">
     <p>Miejsce na reklamę</p>
   </aside>
-
-  <section class="method archive" id="archiwum" hidden>
-    <h2>Archiwum okazji</h2>
-    <p class="archive-summary" id="archive-summary"></p>
-    <div class="table-wrap">
-      <table class="archive-table">
-        <caption class="sr-only">Okazje, które już się skończyły, od najnowszych</caption>
-        <thead><tr><th scope="col">Lot</th><th scope="col">Termin</th><th scope="col">Cena w okazji</th><th scope="col">Okazja trwała</th><th scope="col">Co było dalej</th></tr></thead>
-        <tbody id="archive-list"></tbody>
-      </table>
-    </div>
-    <button type="button" class="page-btn" id="archive-more" hidden>Pokaż więcej</button>
-  </section>
-
-  <section class="method" id="jak-liczymy">
-    <h2>Jak liczymy</h2>
-    <dl>
-      <div><dt>Porównujemy podobne loty</dt>
-      <dd>To samo biuro podróży, to samo lotnisko wylotu, ten sam cel i ten sam miesiąc wylotu. Ceny są za osobę, w obie strony. Ten sam samolot bywa w ofercie kilku biur, dlatego każde ma własną medianę.</dd></div>
-      <div><dt>Mediana z 30 poprzednich dni</dt>
-      <dd>Bierzemy ceny z dni przed dzisiejszym, więc dzisiejsza obniżka nie zaniża porównania. Najpierw liczymy średnią cenę każdego lotu, potem medianę z tych średnich: połowa lotów była tańsza, połowa droższa. Kilka bardzo drogich lotów nie zawyża jej tak jak zwykłej średniej. Każdy lot liczy się raz, niezależnie od tego, ile razy go widzieliśmy.</dd></div>
-      <div><dt>Ten sam lot też musi stanieć</dt>
-      <dd>Lot, który zawsze kosztował tyle samo, nie jest okazją tylko dlatego, że inne loty w tym miesiącu są droższe (np. wylot w Wigilię wobec wyjazdów na Sylwestra). Dlatego cena dziś musi być też co najmniej 15% niższa niż średnia cena tego samego lotu z poprzednich 30 dni.</dd></div>
-      <div><dt>Co najmniej 5 lotów</dt>
-      <dd>Jeśli podobnych lotów jest mniej, nie ma z czym porównać, więc nie ogłaszamy okazji.</dd></div>
-      <div><dt>Sensowna długość pobytu</dt>
-      <dd id="zones-text">Pomijamy wyjazdy zbyt krótkie jak na odległość, np. 3 dni na Teneryfie.</dd></div>
-      <div><dt>Dla porównania: linie regularne</dt>
-      <dd>Przy okazji pokazujemy najtańszy lot linii regularnej bez przesiadek na tej samej trasie, w tym samym miesiącu, przy podobnej długości pobytu. Ceny pochodzą z danych Aviasales (znalezione przez użytkowników w ostatnich dniach) i nie obejmują bagażu rejestrowanego. To tylko kontekst: nie wpływa na to, czy lot uznajemy za okazję.</dd></div>
-    </dl>
-
-    <div class="example" id="example" hidden>
-      <h3>Przykład z dziś, krok po kroku</h3>
-      <ol id="example-steps"></ol>
-    </div>
-
-    <h3>Częste pytania</h3>
-    <dl class="faq">
-      <div><dt>Dlaczego u organizatora cena jest inna?</dt>
-      <dd>Ceny sprawdzamy kilka razy dziennie, a biura zmieniają je częściej. Podajemy cenę za jedną osobę dorosłą, w obie strony. Przy dzieciach lub kilku osobach cena za osobę może być inna. Zawsze sprawdź cenę przed zakupem.</dd></div>
-      <div><dt>Czy bagaż jest w cenie?</dt>
-      <dd>W r.pl, Itace, Exim Tours i Anex Tour bagaż rejestrowany jest w cenie biletu (zwykle 20 kg). TUI podaje cenę tylko z bagażem podręcznym i dolicza rejestrowany w następnym kroku rezerwacji: 140 zł, a na dalekich trasach 430 zł za osobę w obie strony. Sprawdziliśmy to 23 grudnia 2026. Piszemy o tym na każdej karcie. Rabat w TUI i porównanie tego samego lotu w różnych biurach liczymy z bagażem (rabat od 24 grudnia 2026, starsze okazje w archiwum są bez niego).</dd></div>
-      <div><dt>Jak liczycie dni urlopu?</dt>
-      <dd>To dni od poniedziałku do piątku od wylotu do powrotu, bez świąt. Liczymy też dzień wylotu i dzień powrotu, bo nie znamy godzin lotów. Jeśli lecisz wieczorem albo wracasz rano, możesz potrzebować mniej.</dd></div>
-      <div><dt>Czy pamiętacie moje filtry?</dt>
-      <dd>Zapisuje je tylko Twoja przeglądarka, na tym urządzeniu. Są też w adresie strony, więc możesz komuś wysłać link z gotowym wyborem.</dd></div>
-      <div><dt>Skąd macie ceny?</dt>
-      <dd>Z publicznych wyszukiwarek biletów czarterowych na stronach biur: r.pl, itaka.pl, tui.pl, exim.pl i anextour.com.pl. Nie sprzedajemy biletów i nie pośredniczymy w rezerwacji.</dd></div>
-      <div><dt>Czy biura płacą za pokazanie okazji?</dt>
-      <dd>Nie. Okazję wyznacza tylko reguła opisana wyżej, ta sama dla każdego biura. Nie bierzemy prowizji od sprzedaży.</dd></div>
-      <div><dt>Dlaczego okazja zniknęła po kilku godzinach?</dt>
-      <dd>Tanie miejsca szybko się kończą albo biuro podnosi cenę. Co stało się z dawnymi okazjami, widać w archiwum.</dd></div>
-      <div><dt>Dlaczego nie ma okazji z mojego lotniska?</dt>
-      <dd>Okazję ogłaszamy dopiero, gdy mamy z czym porównać: co najmniej kilka podobnych lotów z historią cen z kilku dni. Na mniejszych lotniskach takich lotów bywa za mało.</dd></div>
-    </dl>
-  </section>
 
   <footer class="foot">
     <p>Nowe okazje w czytniku RSS: <a href="/feed.xml">kanał RSS</a>.</p>

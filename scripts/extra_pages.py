@@ -8,6 +8,7 @@ from collections.abc import Iterable
 from datetime import date, timedelta
 from html import escape
 from itertools import pairwise
+from pathlib import Path
 from typing import Any
 
 from export_deals import origin_name, route_slug, same_flight
@@ -26,10 +27,15 @@ from page_base import (
 )
 
 from ingest.baggage import CHECKED_ON, bag_fee
+from ingest.sources import tui_lm
 
 LIST_JS = '  <script type="module" src="/list.js"></script>\n'
-SHOWN = 30  # items visible without JavaScript; list.js pages through the rest (its STEP)
+APP_JS = '  <script type="module" src="/app.js"></script>\n'
+PAGES = Path(__file__).resolve().parent.parent / "web" / "pages"  # hand-written page bodies, filled in by app.js
+SHOWN = 30  # items visible at first; list.js pages through the rest
+SHOWN_HOTELS = 10  # fewer: another list follows on the same page
 MIN_GAP = 100  # zł per person: smaller differences are not worth a second website
+MAX_PER_NIGHT = 100  # zł per person: what a hotel may add to the price of the flight to be listed
 
 
 def total(r: dict[str, Any]) -> float:
@@ -65,12 +71,12 @@ def country_select(rows: list[dict[str, Any]]) -> str:
                   "wszystkie")
 
 
-def list_block(filters: str, sorts: list[tuple[str, str]], items: list[str]) -> str:
+def list_block(filters: str, sorts: list[tuple[str, str]], items: list[str], step: int = SHOWN) -> str:
     """Filter bar (shown by list.js), the list itself and its "show more" button."""
     opts = "".join(f'<option value="{v}">{t}</option>' for v, t in sorts)
     return f"""    <div class="toolbar" id="filters" hidden>{filters}<label>Kolejność<select id="sort">{opts}</select></label></div>
     <p class="found" id="count" aria-live="polite"></p>
-    <ul class="offers" id="list">{"".join(items)}</ul>
+    <ul class="offers" id="list" data-step="{step}">{"".join(items)}</ul>
     <button type="button" class="page-btn" id="more" hidden>Pokaż więcej</button>
 """
 
@@ -93,15 +99,18 @@ def gap(fares: list[dict[str, Any]]) -> float:
     return total(fares[-1]) - total(fares[0])
 
 
+def _bag_note(r: dict[str, Any]) -> str:
+    fee = bag_fee(r["operator"], r["zone"])
+    return f" <small>w tym {zl(fee)} za bagaż</small>" if fee else ""
+
+
 def _fare(r: dict[str, Any], best: bool) -> str:
     # The cheapest fare always gets its link, however long (Itaka); the others only a short one.
     url = r["offer_url"] if best and str(r["offer_url"]).startswith("https://") else short_link(r)
     name = escape(op_name(r["operator"]))
     if url:
         name = f'<a href="{escape(url)}" rel="noopener" target="_blank">{name}</a>'
-    fee = bag_fee(r["operator"], r["zone"])
-    note = f" <small>w tym {zl(fee)} za bagaż</small>" if fee else ""
-    return f'<li{" class=best" if best else ""}>{name} <b>{zl(total(r))}</b>{note}</li>'
+    return f'<li{" class=best" if best else ""}>{name} <b>{zl(total(r))}</b>{_bag_note(r)}</li>'
 
 
 def _same_flight_item(fares: list[dict[str, Any]], hidden: bool) -> str:
@@ -144,6 +153,92 @@ def render_same_flight(rows: list[dict[str, Any]], as_of: date) -> str:
     desc = (f"{plural(len(flights), 'lot czarterowy', 'loty czarterowe', 'lotów czarterowych')} w kilku biurach naraz: ten sam samolot, "
             "różne ceny. Porównanie r.pl, Itaka, TUI, Exim Tours i Anex Tour z bagażem.")
     return page(title, desc, f"{SITE_URL}/ten-sam-lot", body, LIST_JS)
+
+
+# ---------- flight + hotel for (almost) the price of the flight, and the other hand-written pages ----------
+
+# Only TUI: its site says a charter package includes a checked bag (6 destinations checked on 2026-12-24), like
+# the flight prices it is compared with. Exim does not say it for charters, the others give no airport codes.
+PACKAGES = """
+select response from raw_fetches
+where operator = 'tui_lm' and parse_ok and (fetched_at at time zone 'Europe/Warsaw')::date = %(as_of)s
+order by fetched_at desc limit 1
+"""
+
+
+def read_packages(bundle: dict[str, Any]) -> list[dict[str, Any]]:
+    return [{**tui_lm._details(o.raw)[0], "trip": tui_lm.trip(o), "price": float(o.price)}
+            for o in tui_lm.parse(bundle)]
+
+
+def hotel_extras(rows: list[dict[str, Any]], packages: list[dict[str, Any]],
+                 ) -> list[tuple[float, dict[str, Any], dict[str, Any]]]:
+    """(what the hotel adds, package, cheapest flight alone at any operator on the same days), cheapest first."""
+    flights: dict[tuple[Any, ...], dict[str, Any]] = {}
+    for r in rows:
+        if r["return_date"] and bag_fee(r["operator"], r["zone"]) is not None:
+            key = (r["origin_iata"], r["dest_iata"], r["outbound_date"], r["return_date"])
+            if key not in flights or total(r) < total(flights[key]):
+                flights[key] = r
+    found = [(p["price"] - total(flights[p["trip"]]), p, flights[p["trip"]]) for p in packages if p["trip"] in flights]
+    return sorted((x for x in found if x[0] <= MAX_PER_NIGHT * x[1]["nights"]),
+                  key=lambda x: (x[0], x[1]["price"], x[1]["url"]))
+
+
+def _hotel_item(rank: int, extra: float, p: dict[str, Any], r: dict[str, Any]) -> str:
+    nights = plural(p["nights"], "noc", "noce", "nocy")
+    label = "taniej niż sam lot o" if extra < 0 else "hotel za"
+    return (f'<li class="offer" data-z="{r["origin_iata"]}" data-kraj="{escape(r["dest_country"] or "")}" data-rank="{rank}" '
+            f'data-d="{r["outbound_date"].isoformat()}" data-cena="{p["price"]:.0f}"{" hidden" if rank >= SHOWN_HOTELS else ""}>'
+            f'<div><h3><a href="{escape(p["url"])}" rel="noopener" target="_blank">{escape(p["name"])}</a>, {escape(p["place"])}</h3>'
+            f'<p class="when">Wylot z: {escape(origin_name(r["origin_iata"]))}, {short(r["outbound_date"])} – {short(r["return_date"])} '
+            f'{r["return_date"].year}, {nights}, {escape(p["board"])}</p>'
+            f'<ul class="fares"><li class=best>Lot i hotel w TUI <b>{zl(p["price"])}</b></li>'
+            f'<li>Najtańszy sam lot: {escape(op_name(r["operator"]))} <b>{zl(total(r))}</b>{_bag_note(r)}</li></ul></div>'
+            f'<p class="gap"><small>{label}</small><b>{zl(abs(extra))}</b><small>za osobę, {nights}</small></p></li>')
+
+
+def render_last_minute(rows: list[dict[str, Any]], packages: list[dict[str, Any]] | None, as_of: date) -> str:
+    """`packages`: from read_packages, None = no crawl today."""
+    found = hotel_extras(rows, packages or [])
+    if packages is None:
+        summary = "Dziś nie mamy jeszcze cen wycieczek, więc nie ma czego porównać."
+    elif not found:
+        summary = f"Dziś żaden hotel nie kosztuje mniej niż {zl(MAX_PER_NIGHT)} za noc ponad cenę samego lotu."
+    else:
+        cheaper = sum(x[0] < 0 for x in found)
+        summary = (f"Dziś ({day(as_of)}) mamy {plural(len(found), 'wycieczkę', 'wycieczki', 'wycieczek')}, w których hotel kosztuje "
+                   f"najwyżej {zl(MAX_PER_NIGHT)} za noc ponad cenę samego lotu w tych samych dniach."
+                   + (f" <b>Tańsze niż sam lot: {cheaper}.</b>" if cheaper else ""))
+    flights = [r for _, _, r in found]
+    block = list_block(origin_select(flights) + country_select(flights),
+                       [("rank:asc", "najmniejsza dopłata"), ("cena:asc", "najniższa cena"), ("d:asc", "najbliższy wylot")],
+                       [_hotel_item(i, *x) for i, x in enumerate(found)], SHOWN_HOTELS) if found else ""
+    body = f"""  <main class="route">
+{breadcrumbs([("Czarterowe okazje", "/"), ("Last minute z hotelem", "/last-minute")])}    <h1>Last minute z hotelem</h1>
+    <h2>Hotel prawie w cenie lotu</h2>
+    <p class="lede">{summary}</p>
+    <p class="meta">Porównujemy wycieczki TUI (czarter i hotel, wylot w ciągu 3 tygodni) z najtańszym samym lotem we wszystkich naszych biurach:
+      to samo lotnisko, ten sam kierunek, te same dni wylotu i powrotu. Obie ceny są z bagażem rejestrowanym, ale limit kilogramów bywa inny.
+      Cena wycieczki to połowa rachunku dla 2 dorosłych; TUI czasem pokazuje wyższą „za osobę”, bo druga osoba płaci mniej.
+      Przejazd z lotniska do hotelu jest zwykle dodatkowo płatny. Ceny mogły się zmienić od ostatniego sprawdzenia.</p>
+{block}{(PAGES / "last-minute.html").read_text(encoding="utf-8")}  </main>
+"""
+    return page("Last minute z hotelem: ile naprawdę kosztuje hotel | Czarterowe okazje",
+                "Wycieczki last minute, w których hotel kosztuje niewiele więcej niż sam lot czarterowy, i takie, które naprawdę staniały.",
+                f"{SITE_URL}/last-minute", body, (LIST_JS if found else "") + APP_JS)
+
+
+def written_pages() -> dict[str, str]:
+    """The pages written by hand in web/pages/; app.js fills in today's numbers."""
+    texts = {
+        "archiwum": ("Archiwum okazji", "Okazje na loty czarterowe, które już się skończyły, i co stało się potem z ich ceną."),
+        "jak-liczymy": ("Jak liczymy", "Jak sprawdzamy, czy lot czarterowy jest naprawdę tańszy niż zwykle, przykład krok po kroku i częste pytania."),
+    }
+    return {f"/{name}": page(f"{title} | Czarterowe okazje", desc, f"{SITE_URL}/{name}",
+                             f"""  <main class="route">
+{breadcrumbs([("Czarterowe okazje", "/"), (title, f"/{name}")])}{(PAGES / f"{name}.html").read_text(encoding="utf-8")}  </main>
+""", APP_JS) for name, (title, desc) in texts.items()}
 
 
 # ---------- buy now or wait: flights that have already left, followed to their last days on sale ----------

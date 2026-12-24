@@ -31,13 +31,17 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 from export_deals import origin_name, route_slug, slugify
 from extra_pages import (
+    PACKAGES,
     WAIT_CURVE,
     WAIT_OUTCOMES,
     best_dates,
     best_deals,
+    read_packages,
     render_best,
+    render_last_minute,
     render_same_flight,
     render_wait,
+    written_pages,
 )
 from og_image import best_image, route_image
 from page_base import (
@@ -61,6 +65,7 @@ from trip_pages import trip_pages
 from ingest import store
 from ingest.baggage import bag_fee
 from ingest.config import load_settings
+from ingest.models import ParseError
 
 log = logging.getLogger("pages")
 
@@ -375,8 +380,8 @@ def group_routes(rows: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
 
 
 def build(out: Path, rows: list[dict[str, Any]], payload: dict[str, Any], as_of: date,
-          wait: tuple[list[dict[str, Any]], list[dict[str, Any]]]) -> int:
-    """`wait`: rows of WAIT_OUTCOMES and WAIT_CURVE (extra_pages)."""
+          wait: tuple[list[dict[str, Any]], list[dict[str, Any]]], packages: list[dict[str, Any]] | None) -> int:
+    """`wait`: rows of WAIT_OUTCOMES and WAIT_CURVE, `packages`: read_packages or None (extra_pages)."""
     routes = group_routes(rows)
     dirs = {name: out / name for name in ("trasy", "loty-z", "loty-do", "dlugi-weekend")}
     for d in dirs.values():
@@ -412,6 +417,8 @@ def build(out: Path, rows: list[dict[str, Any]], payload: dict[str, Any], as_of:
                   zl(d["current_price"]), f"−{d['discount_pct']:.0f}%")
                 for d in best], f"Najlepsze okazje, {day(as_of)}").quantize(colors=64).save(out / "najlepsze-okazje.png", optimize=True)
     for path, html in {
+        "/last-minute": render_last_minute(rows, packages, as_of),
+        **written_pages(),
         "/ten-sam-lot": render_same_flight(rows, as_of),
         "/kupic-czy-czekac": render_wait(*wait, as_of),
         **trip_pages(rows, as_of),
@@ -443,7 +450,14 @@ def main(argv: list[str] | None = None) -> int:
         rows = cur.execute(_FLIGHTS, {"as_of": as_of}).fetchall()
         wait = (cur.execute(WAIT_OUTCOMES, {"as_of": as_of}).fetchall(),
                 cur.execute(WAIT_CURVE, {"as_of": as_of}).fetchall())
-    n = build(args.out, rows, payload, as_of, wait)
+        found = cur.execute(PACKAGES, {"as_of": as_of}).fetchone()
+    packages = None
+    if found:
+        try:
+            packages = read_packages(found["response"])
+        except ParseError as e:  # one list must not stop the whole site
+            log.warning("no list of packages: %s", e)
+    n = build(args.out, rows, payload, as_of, wait, packages)
     log.info("wrote %d route pages, feed (%d deals) and sitemap as of %s",
              n, len(payload.get("deals", [])), as_of)
     return 0

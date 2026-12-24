@@ -81,7 +81,7 @@ def test_build_writes_pages_index_feed_sitemap(tmp_path):
                           "baseline_used": 1255.0, "baseline_flights": 9}]}
     (tmp_path / "trasy").mkdir()
     (tmp_path / "trasy" / "old-route.html").write_text("stale")
-    assert build_pages.build(tmp_path, rows, payload, AS_OF, ([], [])) == 2
+    assert build_pages.build(tmp_path, rows, payload, AS_OF, ([], []), None) == 2
     assert not (tmp_path / "trasy" / "old-route.html").exists()
     assert (tmp_path / "trasy" / "katowice-hurghada-hrg.html").exists()
     from PIL import Image
@@ -99,7 +99,7 @@ def test_build_writes_pages_index_feed_sitemap(tmp_path):
     with Image.open(tmp_path / "najlepsze-okazje.png") as img:
         assert img.size == (1200, 630)
     sitemap = ET.parse(tmp_path / "sitemap.xml").getroot()
-    assert len(list(sitemap)) == 12  # home, index, 2 routes, 1 origin hub, 2 destination hubs, 5 extra pages
+    assert len(list(sitemap)) == 15  # home, index, 2 routes, 1 origin hub, 2 destination hubs, 8 extra pages
     assert (tmp_path / "ten-sam-lot.html").exists()
     hub = (tmp_path / "loty-z" / "katowice.html").read_text(encoding="utf-8")
     assert "<h1>Loty czarterowe z Katowic</h1>" in hub and "2 kierunki" in hub
