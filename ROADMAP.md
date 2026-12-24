@@ -1,4 +1,4 @@
-# ROADMAP: step by step (as of 2026-12-13)
+# ROADMAP: step by step (as of 2026-12-24)
 
 Operational checklist for Product A (charter flight deals). Rules: `CLAUDE.md`. Owner: **U** = user,
 **C** = Claude. Tick items off here when done. Product B ("Pieluchy i paszporty") lives in its own repo
@@ -7,6 +7,10 @@ Operational checklist for Product A (charter flight deals). Rules: `CLAUDE.md`. 
 ## Ongoing
 - [ ] C: regular `check-deals`: cron ran, no parse failures, flights/day stable per operator.
       Itaka has no snapshots for 2026-11-13…11-26 and 2026-12-02; watch for new gaps.
+- [ ] C (next ~**2027-01-24**, then monthly; ask first, it deletes rows): `compact_old_prices` (migration 031).
+      The free plan has 500 MB, shared with Product B; 238 MB used on 2026-12-24 after the first run.
+- [ ] U (before **2027-03-03**): new `github_dispatch_token`; the `token-expiry` job fails 7 days ahead and
+      says what to do.
 - [ ] U: look at the private site and judge whether the deals make sense to a human.
 
 ## Next
@@ -14,11 +18,10 @@ Operational checklist for Product A (charter flight deals). Rules: `CLAUDE.md`. 
       `window_days` per operator, and check the median baseline (since 2026-12-13); you decide on changes.
       First pass on 2026-12-04 kept 15% / 30 days (r.pl: 90 deals at 15%, 70 at 20%; 74% of deals depart
       within 14 days).
-- [ ] U: decide whether last-minute deals should dominate the list (e.g. a "departs in 2+ weeks" filter).
+- [ ] C (~**2026-12-31**, after 7 days of history): check the first r.pl last-minute package deals.
+- [ ] U: switch on packages from Itaka, Exim and Sun & Fun? Coded, off (skill `last-minute-providers`).
 - [ ] U: Anex never yields a deal under the own-price-drop rule (fixed price grid): keep it as baseline
-      data only, or show its flights another way?
-- [ ] C (minor): same flight at the same price from two operators: the export keeps whichever card comes
-      first; make the tie-break deterministic.
+      data only, or show its flights another way? (They already appear on route pages and `/ten-sam-lot`.)
 - [ ] U: pick a donation service (e.g. buycoffee.to) → C: set `donateUrl` in `web/public/app.js`
       (the link stays hidden while it is null).
 
@@ -26,9 +29,23 @@ Operational checklist for Product A (charter flight deals). Rules: `CLAUDE.md`. 
 - [ ] U: permission e-mails to Rainbow (r.pl), Itaka, TUI, Exim and Anex (and decide whether to ask about
       hotel facts).
 - [ ] U: domain(s) and analytics; hosting decision (Vercel Hobby vs. Pro/Cloudflare) before any ads.
+- [ ] C: once a domain exists, set `SITE_URL` and the og:image URL in `web/public/index.html`.
 - [ ] U: switch Vercel protection off for A when ready (now `ssoProtection: all`).
 
 ## Done
+- 2026-12-24: TUI's mandatory bag surcharge counts in the deal rule (table `bag_fees`, migration 032, PR #127).
+- 2026-12-24: first `compact_old_prices` run on production, 311 → 238 MB (migration 031, PR #126).
+- 2026-12-24: new pages (`/ten-sam-lot`, `/kupic-czy-czekac`, `/gdzie-polece`, `/dlugie-weekendy`,
+  `/najlepsze-okazje`), one card per route, watch list, RSS per airport and destination, days of leave,
+  filters kept in the address (PR #125). Page list: `web/README.md`.
+- 2026-12-23: r.pl last-minute packages (PoC, migration 029, PR #123); Itaka, Exim and Sun & Fun coded but off
+  (PR #124).
+- 2026-12-23: ingest hardening: failed crawls recorded, stop on 403, bad routes isolated, `anex-health` alert,
+  DB tests and pyright in CI (migrations 027, 028, PRs #121, #122).
+- 2026-12-18: departure lead time as a filter, so last-minute flights can be hidden (PR #120; since PR #125 a
+  choice between "I can go now" and "I need time"). The default still shows all.
+- 2026-12-17: hourly retry of failed operator runs (migration 026, PR #119).
+- 2026-12-13: deterministic tie-break when two operators sell a flight at the same price (PR #117).
 - 2026-12-13: baseline = median of per-flight averages (migration 025, PR #114); a few expensive flights
   had pulled the mean up (r.pl WAW-SID: mean 2648 zł, median 1691 zł). Same day 161 → 167 deals.
 - 2026-12-13: first deals for TUI (21) and Exim (2) checked; Anex 0: its prices never change (fixed
@@ -47,8 +64,7 @@ Operational checklist for Product A (charter flight deals). Rules: `CLAUDE.md`. 
   routes on every route page, genitive city names in titles.
 - 2026-12-04: route pages `/trasy/<slug>` (every flight on sale, price calendar, month table; SEO),
   route index, RSS feed `/feed.xml`, sitemap + robots (`scripts/build_pages.py`, run in web.yml);
-  22 missing destinations seeded (migration 023). Set `SITE_URL` once a domain exists
-  (and the og:image URL in `web/public/index.html`).
+  22 missing destinations seeded (migration 023).
 - 2026-12-04: deal archive (last 30 days, what happened to the price next) and a live worked
   example + FAQ in "Jak liczymy".
 - 2026-12-04: deals page links straight to the flight (r.pl, Itaka, TUI; Exim and Anex since 2026-12-06; `flights.offer_url`, migration 022),

@@ -33,7 +33,7 @@ Red flags: no fetch in the last ~8 h (cron broken or blocked — see `rpl-discov
 `parse_failures`, a sudden drop in flights per day, prices ≤ 0 or absurd (e.g. < 50 zł or > 20 000 zł).
 
 ## 2. Cold-start progress
-How many segments (origin, destination, departure month) already have `min_baseline_flights`
+How many segments (operator, origin, destination, departure month) already have `min_baseline_flights`
 distinct, stay-eligible flights with snapshots in the window. Few or none is expected in the first
 weeks — report it plainly; never suggest lowering thresholds or inventing data to get deals sooner
 unless the user asks to tune parameters.
@@ -49,7 +49,9 @@ If the `deals` table or transform doesn't exist yet, say so and stop after secti
 Pick 3 deals: the biggest discount, a median one, and one from the smallest qualifying segment.
 For each, run `references/verify_deal.sql` (replace `{{as_of}}` and `{{flight_key}}`). It recomputes
 from raw snapshots — deliberately *not* reusing the transform's views — so a bug in the transform
-can't confirm itself. Compare with the stored row; check:
+can't confirm itself. Only for a recent `as_of`: `compact_old_prices` (migration 031, last run 2026-12-24) folds
+rows older than 35 days, so a window that reaches further back than that at the time of the last run no longer
+gives the stored numbers. That is not a bug. Compare with the stored row; check:
 - stay filter: `stay_days >= min_stay` (override → zone → default), one-way excluded unless allowed;
 - window is `[as_of - window_days, as_of - 1]` (today's prices excluded);
 - one vote per flight (per-flight average first, then across flights);

@@ -33,12 +33,16 @@ politeness rules, secret handling, `json_shape.py` usage and fixture trimming). 
 - Module `ingest/sources/<code>.py` with the same interface as the others: `OPERATOR = "<code>"`,
   `crawl(client, source, today) -> dict` (the raw bundle; keep within `max_requests_per_run`) and
   `parse(data, observed_at) -> list[FlightOffer]` that raises `ParseError` with the path on surprises.
-  Copy the small `_req` / `_iata` / `_date` helpers pattern from `itaka.py` rather than inventing a
-  shared abstraction; two near-copies are cheaper than a premature base class.
+  Field checks, the bundle header and the failure policy are shared: import them from
+  `ingest/sources/_common.py` (`req`, `as_iata`, `as_flight_no`, `make_bundle`, `check_bundle`,
+  `FETCH_ERRORS`), and use `tui.py` as the model.
 - Register it in `PARSERS` in `ingest/run.py`.
 - Note the request count for a full crawl and the time per request: it sets the job timeout.
 - Prices must be **per person in PLN**. Check against the site with 2 passengers; many operators show
   the total.
+- Checked bag: open the operator's booking flow and see whether the listed price includes it. Add the operator to
+  `ingest/baggage.py`; if a surcharge is added to every booking, also to `bag_fees` (migration; it counts in the
+  deal rule, 032). Update the baggage answer in the FAQ of `web/public/index.html`.
 - Flight number: include it in `flight_key` if the source gives one (same as r.pl), so two flights on
   the same day and route stay separate.
 
@@ -55,10 +59,13 @@ outbound flight time from Poland (short ≤3 h, medium ≤5.5 h, long ≤8 h, ex
 a comment with the duration and sample size per row.
 
 ## Step 3 – schedule and page
-- `.github/workflows/ingest.yml`: a job copied from `itaka` (own job = parallel and one request at a
-  time per site), `continue-on-error: true` on the crawl step, `timeout-minutes` ≈ 1.5× the measured
-  crawl, the same `if:` schedule pattern, and add the job to the `web` job's `needs`. Secrets only if
-  the cookie turned out to be required.
+- `.github/workflows/ingest.yml`: a job like `tui` that calls `crawl.yml` (own job = parallel and one
+  request at a time per site) with `source: <code>` and `timeout` ≈ 1.5× the measured crawl, the same `if:`
+  pattern, and add the job to the `web` job's `needs`. A cookie, if required, also has to be passed in
+  `crawl.yml`.
+- Hourly retry: new migration that adds the operator and its hours to the list in `ingest_retry_due`
+  (latest version in 027); without it a failed run waits for the next slot. Name it in the `sources` input
+  description too.
 - `web/public/app.js`, `CONFIG.operators`: `<code>: { name, url (the operator's flight-only page),
   staleAfterHours }`. `staleAfterHours` ≈ the gap between its runs + ~6 h.
 - The repo is public, so Actions minutes are free; frequency is a politeness choice (default 2×/day).
