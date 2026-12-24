@@ -69,7 +69,8 @@ def test_feed_shows_the_rule_with_the_bag_it_was_counted_with():
     assert "1 940 zł z bagażem ≤ 0.85 × 2 307 zł" in text and "Do ceny 1 800 zł dolicz 140 zł" in text
 
 
-def test_build_writes_pages_index_feed_sitemap(tmp_path):
+def test_build_writes_pages_index_feed_sitemap(tmp_path, monkeypatch):
+    monkeypatch.setattr(build_pages, "SITE_URL", "https://example.pl")
     rows = [row(date(2027, 1, 10), "999"), row(date(2027, 1, 12), "899", dest="SSH", name="Szarm el-Szejk")]
     payload = {"generated_at": "2026-12-04T09:00:00Z", "as_of": "2026-12-04",
                "params": {"discount_threshold": 0.15},
@@ -109,7 +110,16 @@ def test_build_writes_pages_index_feed_sitemap(tmp_path):
     assert "Inne kierunki z Katowic" in route and 'href="/trasy/katowice-szarm-el-szejk-ssh"' in route
     m = re.search(r'<script type="application/ld\+json">(.*?)</script>', route)
     assert m and json.loads(m[1])["itemListElement"][1]["item"].endswith("/loty-z/katowice")
-    assert "Sitemap:" in (tmp_path / "robots.txt").read_text(encoding="utf-8")
+    assert "Sitemap: https://example.pl/sitemap.xml" in (tmp_path / "robots.txt").read_text(encoding="utf-8")
+
+    home = (tmp_path / "index.html").read_text(encoding="utf-8")
+    assert '<link rel="canonical" href="https://example.pl/">' in home and "vercel.app" not in home
+    m = re.search(r'<script type="application/ld\+json">(.*?)</script>', home)
+    assert m and json.loads(m[1])["url"] == "https://example.pl/"
+    index = (tmp_path / "trasy" / "index.html").read_text(encoding="utf-8")
+    assert all(f'href="/loty-do/{p.stem}"' in index for p in (tmp_path / "loty-do").glob("*.html"))  # no page without a link
+    assert "/404" not in (tmp_path / "sitemap.xml").read_text(encoding="utf-8")
+    assert 'href="/trasy/"' in (tmp_path / "404.html").read_text(encoding="utf-8")
 
 
 def test_plural():

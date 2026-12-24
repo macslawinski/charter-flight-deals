@@ -34,6 +34,7 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
       - run: python scripts/build_pages.py --out web/public
         env:
+          SITE_URL: ${{ vars.SITE_URL }}  # https://<domain>; empty = the vercel.app address
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
       - name: Deploy to Vercel
         working-directory: web

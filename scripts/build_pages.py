@@ -1,5 +1,5 @@
 """Static pages next to deals.json: one page per route (all flights on sale, price calendar),
-a route index, an RSS feed of current deals, sitemap.xml and robots.txt.
+a route index, an RSS feed of current deals, sitemap.xml, robots.txt and 404.html.
 
     python scripts/build_pages.py [--out web/public] [--database-url URL]
 
@@ -45,6 +45,7 @@ from extra_pages import (
 )
 from og_image import best_image, route_image
 from page_base import (
+    DEFAULT_SITE_URL,
     MONTHS,
     OPERATORS,
     SITE_URL,
@@ -219,10 +220,12 @@ def deal_anchor(r: dict[str, Any]) -> str:
 
 def render_index(routes: dict[str, list[dict[str, Any]]], as_of: date) -> str:
     by_origin: dict[str, list[tuple[str, dict[str, Any], float]]] = defaultdict(list)
+    dests: dict[str, tuple[str, float]] = {}
     for slug, rows in routes.items():
-        r0 = rows[0]
-        by_origin[origin_name(r0["origin_iata"])].append(
-            (slug, r0, min(float(r["price"]) for r in rows)))
+        r0, low = rows[0], min(float(r["price"]) for r in rows)
+        by_origin[origin_name(r0["origin_iata"])].append((slug, r0, low))
+        dslug = dest_slug(r0)
+        dests[dslug] = (r0["dest_name"], min(low, dests.get(dslug, ("", low))[1]))
     sections = "".join(
         f"<section><h2><a href=\"/loty-z/{slugify(origin)}\">Z lotniska {escape(origin)}</a></h2><ul class=\"route-index\">"
         + "".join(f'<li><a href="/trasy/{slug}">{escape(r0["dest_name"])}</a>'
@@ -231,16 +234,29 @@ def render_index(routes: dict[str, list[dict[str, Any]]], as_of: date) -> str:
                   for slug, r0, p in sorted(items, key=lambda x: x[1]["dest_name"]))
         + "</ul></section>"
         for origin, items in sorted(by_origin.items()))
+    dest_links = "".join(f'<li><a href="/loty-do/{dslug}">{escape(name)}</a> od {zl(p)}</li>'
+                         for dslug, (name, p) in sorted(dests.items(), key=lambda x: x[1][0]))
     body = f"""  <main class="route">
     <p class="kicker">Loty czarterowe bez hotelu</p>
     <h1>Wszystkie trasy</h1>
     <p class="lede">{plural(len(routes), "trasa", "trasy", "tras")} z cenami z {day(as_of)}. Każda strona pokazuje wszystkie terminy w sprzedaży i kalendarz cen.</p>
 {sections}
+    <section><h2>Kierunki ze wszystkich lotnisk</h2><ul class="route-index">{dest_links}</ul></section>
   </main>
 """
     return page("Loty czarterowe: wszystkie trasy i ceny | Czarterowe okazje",
                 f"Loty czarterowe bez hotelu z polskich lotnisk: {plural(len(routes), 'trasa', 'trasy', 'tras')}, ceny z {day(as_of)}.",
                 f"{SITE_URL}/trasy/", body)
+
+
+def render_404() -> str:
+    """Vercel serves /404.html with status 404, also for a route that nobody sells any more."""
+    return page("Nie ma takiej strony | Czarterowe okazje", "Tej strony nie ma.", f"{SITE_URL}/", """  <main class="route">
+    <h1>Nie ma takiej strony</h1>
+    <p class="lede">Jeśli była to strona trasy, żadne ze sprawdzanych biur nie sprzedaje dziś na niej lotów. Trasy sezonowe zwykle wracają.</p>
+    <p><a href="/trasy/">Wszystkie trasy w sprzedaży</a> · <a href="/">Dzisiejsze okazje</a></p>
+  </main>
+""")
 
 
 def _hub_table(head: str, items: list[tuple[str, str, str, dict[str, Any]]]) -> str:
@@ -426,6 +442,10 @@ def build(out: Path, rows: list[dict[str, Any]], payload: dict[str, Any], as_of:
     }.items():
         (out / f"{path[1:]}.html").write_text(html, encoding="utf-8")
         paths.append(path)
+    # The home page is written by hand, with the default address in it.
+    home = (DEFAULT_OUT / "index.html").read_text(encoding="utf-8")
+    (out / "index.html").write_text(home.replace(DEFAULT_SITE_URL, SITE_URL), encoding="utf-8")
+    (out / "404.html").write_text(render_404(), encoding="utf-8")
     (out / "feed.xml").write_text(render_feed(payload), encoding="utf-8")
     (out / "sitemap.xml").write_text(render_sitemap(paths, as_of), encoding="utf-8")
     (out / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\n",
