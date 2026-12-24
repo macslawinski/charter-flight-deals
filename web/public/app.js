@@ -686,18 +686,21 @@ function outcome(a, asOf) {
 
 function renderArchive(data) {
   const rows = data.archive?.deals ?? [];
-  if (!rows.length) return;
+  if (!rows.length) {
+    $("#archive-summary").replaceChildren(el("p", {}, "Żadna okazja jeszcze się nie skończyła."));
+    return;
+  }
   const asOf = data.as_of;
   const flown = rows.filter((a) => a.outbound_date <= asOf).length;
   const onSale = rows.filter((a) => a.outbound_date > asOf && a.last_seen === asOf && a.last_price != null);
   const gone = rows.length - flown - onSale.length;
   const pricier = onSale.filter((a) => a.last_price - a.current_price >= 1).length;
   const avg = rows.reduce((s, a) => s + a.discount_pct, 0) / rows.length;
-  $("#archive-summary").textContent =
+  $("#archive-summary").replaceChildren(el("p", {},
     `Z ostatnich ${data.archive.days} dni: ${plural(rows.length, "okazja", "okazje", "okazji")}, które już się skończyły, ` +
     `średnio ${pct.format(avg)}% poniżej zwykłej ceny. Już odleciało: ${flown}. Zniknęło z oferty (wyprzedane lub wycofane): ` +
     `${gone}. Nadal w sprzedaży: ${onSale.length}` + (onSale.length ? `, z czego drożej niż w okazji: ${pricier}.` : ".") +
-    " Archiwum liczymy według obecnej reguły, także dla okazji ogłoszonych przed jej zmianą.";
+    " Archiwum liczymy według obecnej reguły, także dla okazji ogłoszonych przed jej zmianą."));
   const tr = (a) => el("tr", {},
     el("td", {}, `${a.origin_name} – ${a.dest_name}`, el("small", {}, operatorInfo(a.operator).name)),
     el("td", {}, a.return_date ? `${dayMonth.format(d(a.outbound_date))} – ${dayMonth.format(d(a.return_date))}`
@@ -715,7 +718,7 @@ function renderArchive(data) {
   };
   more.addEventListener("click", step);
   step();
-  $("#archiwum").hidden = false;
+  $("#archive-table").hidden = false;
 }
 
 // ---------- worked example: today's top deal, step by step ----------
@@ -745,28 +748,34 @@ function renderExample(data) {
 }
 
 function setupDonate() {
-  if (!CONFIG.donateUrl) return;
+  if (!CONFIG.donateUrl || !$("#donate")) return;
   $("#donate-link").href = CONFIG.donateUrl;
   $("#donate").hidden = false;
 }
 
 async function main() {
   setupDonate();
-  showWatched($("#watched"));
+  if ($("#watched")) showWatched($("#watched"));
   try {
     const data = await load();
     stat = STAT_WORDS[data.params.baseline_stat] ?? STAT_WORDS.avg;
-    renderStatus(data);
-    renderZones(data);
-    renderExample(data);
-    renderArchive(data);
-    renderLastMinute(data);
-    setupToolbar(data);
-    renderDeals(data);
-    showLinked(data);
-    $("#list").classList.add("reveal");
+    // Four pages share this file (index.html and web/pages/): each has only some of the sections.
+    if ($("#last-minute")) renderLastMinute(data);
+    if ($("#archiwum")) renderArchive(data);
+    if ($("#jak-liczymy")) {
+      renderZones(data);
+      renderExample(data);
+    }
+    if ($("#deals")) {
+      renderStatus(data);
+      setupToolbar(data);
+      renderDeals(data);
+      showLinked(data);
+      $("#list").classList.add("reveal");
+    }
   } catch (err) {
-    const box = $("#status");
+    const box = $("#status, #lm-status, #archive-summary, #example");
+    box.hidden = false;
     box.classList.add("error");
     box.replaceChildren(
       el("h2", {}, "Nie udało się wczytać okazji"),

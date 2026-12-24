@@ -36,7 +36,7 @@ In scope:
 2. Storage of raw responses + normalized flights + daily price snapshots in Postgres.
 3. Transformation: rolling baseline, 15% deal rule, sensible-stay filter.
 4. A static site: current deals with the "math proof", an archive, and generated pages (routes, airports,
-   destinations, same flight at other operators, buy now or wait, trips by budget and long weekend).
+   destinations, last minute with a hotel next to the flight alone, same flight at other operators, buy now or wait, trips by budget and long weekend).
    List of pages and what writes them: `web/README.md`.
 
 5. Regular-airline reference price next to each deal (**display-only**, never changes the deal

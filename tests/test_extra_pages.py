@@ -1,5 +1,6 @@
 """Pages across operators and routes, on synthetic rows (no database)."""
 
+import json
 import sys
 from datetime import date, timedelta
 from pathlib import Path
@@ -105,3 +106,42 @@ def test_best_deals_one_per_destination_not_too_soon():
     assert [(d["dest_iata"], d["discount_pct"]) for d in best] == [("HRG", 30), ("SSH", 25)]
     assert f'href="/#lot-r_pl_KTW_HRG_{later}"' in extra_pages.render_best(best, AS_OF)
     assert "Dziś nie ma okazji" in extra_pages.render_best([], AS_OF)
+
+
+def package(price: float, out: date = OUT, name: str = "Hotel") -> dict:
+    return {"name": name, "place": "Egipt, Hurghada", "nights": 7, "board": "All Inclusive", "airports": ["Katowice"],
+            "url": f"https://www.tui.pl/{name}", "price": price, "trip": ("KTW", "HRG", out, out + timedelta(days=7))}
+
+
+def test_hotel_is_compared_with_the_cheapest_flight_with_a_bag_on_the_same_days():
+    rows = [row(OUT, "1000", op="tui"), row(OUT, "1200"), row(OUT, "100", op="new_operator"),
+            row(OUT + timedelta(days=1), "500")]
+    packages = [package(1840, name="exactly-100-a-night"), package(1841, name="over"), package(1100, name="cheaper"),
+                package(900, OUT + timedelta(days=2), "no-flight")]
+    found = extra_pages.hotel_extras(rows, packages)
+    assert [(x, p["name"], r["operator"]) for x, p, r in found] == [
+        (-40.0, "cheaper", "tui"), (700.0, "exactly-100-a-night", "tui")]
+    html = extra_pages.render_last_minute(rows, packages, AS_OF).replace("\u00a0", " ")
+    assert "mamy 2 wycieczki" in html and "Tańsze niż sam lot: 1." in html
+    assert "taniej niż sam lot o</small><b>40 zł" in html and "hotel za</small><b>700 zł" in html
+    assert "<b>1 140 zł</b> <small>w tym 140 zł za bagaż" in html
+
+
+def test_last_minute_page_without_packages_says_so_and_keeps_the_other_list():
+    for packages, text in ((None, "nie mamy jeszcze cen wycieczek"), ([], "żaden hotel nie kosztuje mniej")):
+        html = extra_pages.render_last_minute([row(OUT, "1000")], packages, AS_OF)
+        assert text in html and 'id="lm-list"' in html and "/list.js" not in html
+
+
+def test_tui_sample_gives_the_trip_of_each_package():
+    sample = json.loads((Path(__file__).parent / "fixtures/packages_sample.json").read_text("utf-8"))["tui_lm"]
+    assert [(p["trip"], p["price"]) for p in extra_pages.read_packages(sample)] == [
+        (("KTW", "HRG", date(2026, 12, 31), date(2027, 1, 10)), 2805.0),
+        (("WAW", "FUE", date(2026, 12, 31), date(2027, 1, 11)), float(sample["days"]["2026-12-31"]["offers"][1]["discountPerPersonPrice"]))]
+
+
+def test_written_pages_have_the_sections_app_js_fills():
+    pages = extra_pages.written_pages()
+    assert 'id="archiwum"' in pages["/archiwum"] and 'id="archive-summary"' in pages["/archiwum"]
+    assert 'id="jak-liczymy"' in pages["/jak-liczymy"] and "Częste pytania" in pages["/jak-liczymy"]
+    assert all("/app.js" in html and html.count("<h1>") == 1 for html in pages.values())

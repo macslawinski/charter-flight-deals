@@ -7,7 +7,7 @@ Checked by hand in each operator's own booking flow on CHECKED_ON:
 - TUI: not included. The next booking step adds it by itself; it can only be removed by phone
   ("W kolejnym kroku zostanie doliczona cena za bagaż rejestrowany"). 13 of 13 flights tried
   (Enter Air, LOT, Smartwings, Wizz Air): 430 zł to destinations in our 'exotic' zone, 140 zł to all others.
-The amounts are also written out in the FAQ of web/public/index.html.
+The amounts are also written out in the FAQ of web/pages/jak-liczymy.html.
 Check again when TUI changes its price list or an operator is added.
 """
 

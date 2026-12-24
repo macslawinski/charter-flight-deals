@@ -359,7 +359,7 @@ h1 {
   color: var(--ink-soft); font-size: var(--step--1);
 }
 
-.method { scroll-margin-top: 1rem; }
+.method h1 { margin-bottom: 1.25rem; }
 .method h2 { font: 700 var(--step-3)/1.15 var(--font); letter-spacing: -0.02em; color: var(--primary); margin: 0 0 1.5rem; }
 .method dl {
   margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem;

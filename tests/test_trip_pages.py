@@ -53,4 +53,4 @@ def test_home_page_menu_has_every_page_of_the_generated_menu():
     home = (Path(__file__).resolve().parent.parent / "web" / "public" / "index.html").read_text(encoding="utf-8")
     menu = page_base.page("t", "d", "c", "").split('aria-label="Sekcje">')[1].split("</nav>")[0]
     links = [a.split("</a>")[0] for a in menu.split('<a href="')[1:]]
-    assert len(links) == 5 and all(f'<a href="{a}</a>' in home for a in links if not a.startswith('/"'))
+    assert len(links) == 8 and all(f'<a href="{a}</a>' in home for a in links if not a.startswith('/"'))

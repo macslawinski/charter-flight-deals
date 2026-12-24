@@ -5,8 +5,8 @@
 
 import { num, recall, remember } from "./lib.js";
 
-const STEP = 30;
 const list = document.querySelector("#list");
+const STEP = Number(list.dataset.step);
 const items = [...list.children];
 const filters = [...document.querySelectorAll("[data-filter]")];
 const sort = document.querySelector("#sort");

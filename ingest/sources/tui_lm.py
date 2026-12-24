@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 from ingest.config import SourceConfig
@@ -94,6 +94,15 @@ def parse(bundle: Any) -> list[PackageOffer]:
     check_bundle(bundle, SOURCE, VERSION)
     days = req(bundle, "days", "$")
     return cheapest(days, _offers(days))
+
+
+def trip(o: PackageOffer) -> tuple[str, str, date, date]:
+    """Airports, departure and return day: the same trip can be sold as a flight alone (extra_pages.py)."""
+    # Offer code: from, to, departure day and hour, arrival day, return day and hour, nights, ...
+    m = re.match(r"([A-Z]{3})([A-Z]{3})\d{8}\d{4}\d{8}(\d{8})\d{4}L", o.raw["offerCode"])
+    if m is None:
+        raise ParseError(f"no trip in offer code {o.raw['offerCode']!r}")
+    return m[1], m[2], o.departure, datetime.strptime(m[3], "%Y%m%d").date()
 
 
 def _details(row: dict[str, Any]) -> Details:

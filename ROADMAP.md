@@ -19,7 +19,8 @@ Operational checklist for Product A (charter flight deals). Rules: `CLAUDE.md`. 
       First pass on 2026-12-04 kept 15% / 30 days (r.pl: 90 deals at 15%, 70 at 20%; 74% of deals depart
       within 14 days).
 - [ ] C (~**2026-12-31**, after 7 days of history): check the first r.pl last-minute package deals.
-- [ ] U: switch on packages from Itaka, Exim and Sun & Fun? Coded, off (skill `last-minute-providers`).
+- [x] U: packages from Itaka, Exim, Sun & Fun and TUI switched on 2026-12-24, Anex in the HA add-on
+      (skill `last-minute-providers`); their first deals can appear ~2027-01-01.
 - [ ] U: Anex never yields a deal under the own-price-drop rule (fixed price grid): keep it as baseline
       data only, or show its flights another way? (They already appear on route pages and `/ten-sam-lot`.)
 - [ ] U: pick a donation service (e.g. buycoffee.to) → C: set `donateUrl` in `web/public/app.js`
