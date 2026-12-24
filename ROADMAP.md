@@ -30,10 +30,28 @@ Operational checklist for Product A (charter flight deals). Rules: `CLAUDE.md`. 
 - [ ] U: permission e-mails to Rainbow (r.pl), Itaka, TUI, Exim and Anex (and decide whether to ask about
       hotel facts).
 - [ ] U: domain(s) and analytics; hosting decision (Vercel Hobby vs. Pro/Cloudflare) before any ads.
-- [ ] C: once a domain exists, set `SITE_URL` and the og:image URL in `web/public/index.html`.
-- [ ] U: switch Vercel protection off for A when ready (now `ssoProtection: all`).
+- [ ] C: hide the "Miejsce na reklamę" box in `web/public/index.html` until there are ads.
+- [ ] Launch day, in this order:
+  1. U: domain added to the Vercel project; `charter-flight-deals.vercel.app` redirects to it permanently (308),
+     so that only one address gets indexed.
+  2. C: `gh variable set SITE_URL --body https://<domain>`, then run `web.yml`. Nothing to change in code.
+  3. U: switch Vercel protection off for A (now `ssoProtection: all`; until then search engines see nothing).
+  4. C: check without login: `/`, `/robots.txt` and `/sitemap.xml` show the new domain, an unknown address gives 404.
+  5. U: Google Search Console: "Domain" property, confirmed with a DNS TXT record, submit `/sitemap.xml`. Then Bing
+     Webmaster Tools, import from Search Console.
+
+## After going public: search traffic
+- [ ] C (2 weeks after launch): Search Console, "Pages": which route pages are not indexed and why.
+- [ ] C (6-8 weeks after launch): queries at positions 5-20: improve the title and first paragraph of those pages first.
+- [ ] C (decide on the queries above): country pages (`/loty-do/egipt`). tanie-loty.com.pl and itaka.pl have them,
+      we only have cities.
+- [ ] U: links from other sites. What we have and others don't: `/kupic-czy-czekac` (own data on prices before
+      departure), `/dlugie-weekendy`, `/ten-sam-lot`. Send them to travel blogs and groups; `/najlepsze-okazje` has a
+      picture for posts.
 
 ## Done
+- 2026-12-24: ready for search engines: the domain is one repository variable (`SITE_URL`), canonical link and site name
+  on the home page, links to all destination pages, 404 page, no layout jump when the font loads.
 - 2026-12-24: TUI's mandatory bag surcharge counts in the deal rule (table `bag_fees`, migration 032, PR #127).
 - 2026-12-24: first `compact_old_prices` run on production, 311 → 238 MB (migration 031, PR #126).
 - 2026-12-24: new pages (`/ten-sam-lot`, `/kupic-czy-czekac`, `/gdzie-polece`, `/dlugie-weekendy`,

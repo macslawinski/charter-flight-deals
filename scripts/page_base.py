@@ -10,8 +10,10 @@ from typing import Any
 
 from ingest.airports import POLISH_AIRPORTS
 
-# Absolute URLs in sitemap and feed. shortcut: vercel.app default, set SITE_URL once a domain exists.
-SITE_URL = os.environ.get("SITE_URL", "https://charter-flight-deals.vercel.app").rstrip("/")
+# Address in canonical links, sitemap, feeds and preview images. CI passes the repository variable SITE_URL,
+# which is an empty string until the site has a domain.
+DEFAULT_SITE_URL = "https://charter-flight-deals.vercel.app"
+SITE_URL = (os.environ.get("SITE_URL") or DEFAULT_SITE_URL).rstrip("/")
 OPERATORS = {"r_pl": "r.pl", "itaka": "Itaka", "tui": "TUI", "exim": "Exim Tours", "anex": "Anex Tour"}
 # shortcut: Itaka booking links are ~800 chars; skipping long ones keeps big route pages small.
 # Upgrade if Itaka offers a short per-flight URL.

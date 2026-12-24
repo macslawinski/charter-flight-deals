@@ -17,7 +17,7 @@
   --danger: #b91c1c;
   --seg: #64748b;           /* chart: segment daily average (context line) */
 
-  --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font: "Atkinson Hyperlegible", Arial, system-ui, -apple-system, "Segoe UI", sans-serif;  /* Arial: same width as the web font, so nothing jumps when that loads */
 
   --step--1: 0.875rem;
   --step-0: 1rem;
@@ -221,7 +221,7 @@ h1 {
   background: color-mix(in srgb, var(--accent) 12%, var(--card)); color: var(--accent-hover);
   font-size: var(--step--1); font-weight: 700; white-space: nowrap;
 }
-.badge.low { background: color-mix(in srgb, var(--below) 12%, var(--card)); color: var(--below); white-space: normal; }
+.badge.low { background: color-mix(in srgb, var(--below) 12%, var(--card)); color: color-mix(in srgb, var(--below) 88%, black); white-space: normal; }
 .usual { margin: 0; font-variant-numeric: tabular-nums; }
 .proof .own { color: var(--ink); }
 

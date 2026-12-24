@@ -14,7 +14,7 @@ python -m http.server 8765 -d web --bind 127.0.0.1
 ```
 
 `scripts/build_pages.py` (also in CI, after the export) writes the generated pages, `feed.xml`,
-`sitemap.xml` and `robots.txt` (all gitignored):
+`sitemap.xml`, `robots.txt` and `404.html` (all gitignored):
 
 | Page | Written by | What it shows |
 |---|---|---|
@@ -32,13 +32,12 @@ written by hand in `pages/`).
 The visitor's filters (`filtry`) and watch list (`obserwowane`) stay in localStorage.
 
 Preview of a branch on Vercel, with real data: `gh workflow run web.yml --ref <branch>`.
-Locally: `python -m http.server 8766 -d web/public`, then `/trasy/<slug>.html` (the pages use absolute paths). `SITE_URL` (default the vercel.app domain) sets absolute URLs.
+Locally: `python -m http.server 8766 -d web/public`, then `/trasy/<slug>.html` (the pages use absolute paths). `SITE_URL` (default the vercel.app domain; in CI the repository variable of that name) sets absolute URLs, also those written in `index.html`.
 
 Each route page has its own preview image `public/trasy/og/<slug>.png` (route, lowest price,
 today's deals), drawn by `scripts/og_image.py` with Pillow (`pip install -e ".[site]"`) and the
 Atkinson Hyperlegible font in `scripts/fonts/` (SIL OFL). `public/og.png` is the 1200x630 link-preview image; its source is `og/og.html` (not deployed):
-open it in a 1200x630 viewport and screenshot. `index.html` has its absolute URL hardcoded, so
-change it together with `SITE_URL` when the site gets a domain.
+open it in a 1200x630 viewport and screenshot.
 
 `dev/` holds synthetic preview data and is excluded from deploys (`.vercelignore`).
 Donation link: set `CONFIG.donateUrl` in `public/app.js` (hidden while `null`).
