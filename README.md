@@ -31,6 +31,7 @@ python -m venv .venv
 .venv\Scripts\activate              # Linux/macOS: source .venv/bin/activate
 pip install -e ".[dev]"
 copy .env.example .env              # uzupełnij DATABASE_URL
+git config core.hooksPath .githooks # raz na klon: hook blokuje commit z hasłem lub tokenem
 
 pytest
 python -m ingest.run --dry-run --from-file tests/fixtures/r_pl_sample.json

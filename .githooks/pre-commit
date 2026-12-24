@@ -1,0 +1,3 @@
+#!/bin/sh
+# Switch on once per clone: git config core.hooksPath .githooks
+exec python .githooks/block_secrets.py

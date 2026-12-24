@@ -177,6 +177,8 @@ Cold start is expected: the first deals appear only after enough history accumul
 - After merging a change to code Anex runs on (`ingest/run.py`, `http_client.py`, `store.py`, `config.py`,
   `models.py`, `sources/_common.py`, `sources/anex.py`): `homeassistant-addon/deploy.ps1` + Rebuild in HA. The
   `anex-health` job in `ingest.yml` fails until then.
+- Secrets: the git pre-commit hook `.githooks/` checks what is staged. It works only after
+  `git config core.hooksPath .githooks` (once per clone). Never commit with `--no-verify`.
 - Ingestion supports `--dry-run` and `--from-file sample.json` for testing without the network/DB.
 - Before calling something done: `ruff check .`, `pyright`, `pytest`, and for SQL changes run them against real data
   in Supabase and sanity-check a few results by hand.
