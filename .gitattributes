@@ -1,0 +1,2 @@
+# sh fails on CRLF, and a hook that fails blocks every commit
+.githooks/pre-commit text eol=lf
