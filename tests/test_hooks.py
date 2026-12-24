@@ -34,6 +34,26 @@ def test_secret_added_and_committed_in_one_command(repo):
     assert run(repo, "git commit -m x") == 2
 
 
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-16"])  # PowerShell redirects can write UTF-16
+@pytest.mark.parametrize("command", ["git commit a.py -m x", "git commit -am x"])
+def test_change_to_a_tracked_file(repo, encoding, command):
+    (repo / "a.py").write_text("x = 1\n", encoding=encoding)
+    subprocess.run(["git", "add", "a.py"], cwd=repo, check=True)
+    assert run(repo, command) == 0
+    (repo / "a.py").write_text(SECRET, encoding=encoding)
+    assert run(repo, command) == 2
+
+
+def test_what_cannot_be_checked_is_blocked(repo):
+    assert run(repo, "git add -f .env && git commit -m x") == 2
+    assert run(repo, "cd x; git add .env --force\ngit commit -m x") == 2
+    assert run(repo, "git commit -m 'Block `git add -f`'") == 0  # only mentioned
+    subprocess.run(["git", "init", "-q", str(repo / "nested")], check=True)
+    assert run(repo, "git add a.py && git commit -m x") == 0  # a nested repo is no obstacle
+    (repo / ".git" / "HEAD").unlink()  # git itself fails
+    assert run(repo, "git commit -m x") == 2
+
+
 def test_clean_commit_and_other_commands_pass(repo):
     (repo / "a.py").write_text("x = 1\n")
     (repo / ".env").write_text(SECRET, encoding="utf-8")  # ignored by git, never committed
