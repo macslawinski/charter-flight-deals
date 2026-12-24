@@ -1,8 +1,12 @@
-"""PreToolUse hook: block `git commit` when staged changes contain secrets.
+"""PreToolUse hook: block `git commit` when the changes contain secrets.
 
-Checks staged file names (.env) and added lines for DB URLs with real passwords, JWTs
-(Supabase keys), Supabase/Anthropic/GitHub tokens and cookie values. Exit 2 blocks the tool call
-and shows the reason to Claude.
+Checks file names (.env) and added lines for DB URLs with real passwords, JWTs (Supabase keys),
+Supabase/Anthropic/GitHub tokens and cookie values. Exit 2 blocks the tool call and shows the
+reason to Claude.
+
+The hook runs before the command, so what `git add ... && git commit`, `commit -a` or
+`commit <path>` will take in is not staged yet: every change in the working tree is checked, new
+files included. If the check itself fails, the commit is blocked too.
 """
 
 from __future__ import annotations
@@ -28,24 +32,29 @@ ALLOWED_ENV_FILES = {".env.example"}
 
 def git(*args: str) -> str:
     return subprocess.run(
-        ["git", *args], check=False, cwd=ROOT, capture_output=True, text=True
+        ["git", *args], check=True, cwd=ROOT, capture_output=True,
+        encoding="utf-8", errors="replace",
     ).stdout
 
 
-def main() -> int:
-    event = json.loads(sys.stdin.buffer.read().decode("utf-8-sig") or "{}")
-    command = (event.get("tool_input") or {}).get("command", "")
-    if not re.search(r"\bgit\b[^;|&]*\bcommit\b", command):
-        return 0
-
-    commit_all = re.search(r"\bcommit\b[^;|&]*\s-(?:[a-zA-Z]*a[a-zA-Z]*)\b|--all\b", command)
-    names = git("diff", "--cached", "--name-only").split()
-    diff = git("diff", "--cached", "-U0")
-    if commit_all:
-        names += git("diff", "--name-only").split()
-        diff += git("diff", "-U0")
-
+def find_problems(command: str) -> list[str]:
     problems = []
+    # Only where a command can start: a commit message may mention it.
+    if re.search(r"(?m)(?:^|[;&|(])[ \t]*git(?:\s+-C\s+\S+)?\s+add\b[^;|&\n]*\s(?:-[a-zA-Z]*f[a-zA-Z]*|--force)\b",
+                 command):
+        problems.append("`git add --force` can take in ignored files: run it as a separate command first")
+
+    names: list[str] = []
+    diff = ""
+    for scope in (["--cached"], []):
+        names += git("diff", *scope, "--name-only").splitlines()
+        diff += git("diff", *scope, "-U0", "--text")
+    for name in filter(None, git("ls-files", "--others", "--exclude-standard", "-z").split("\0")):
+        names.append(name)
+        if (ROOT / name).is_file():  # not for a nested repo: git records only its commit id
+            text = (ROOT / name).read_text(encoding="utf-8", errors="replace")
+            diff += f"\n+++ b/{name}\n" + "".join(f"+{line}\n" for line in text.splitlines())
+
     for name in names:
         base = Path(name).name
         if base.startswith(".env") and base not in ALLOWED_ENV_FILES:
@@ -59,12 +68,25 @@ def main() -> int:
         if not line.startswith("+") or line.startswith("+++"):
             continue
         for label, rx in PATTERNS.items():
-            if rx.search(line):
+            if rx.search(line.replace("\0", "")):  # UTF-16 text (PowerShell) is ASCII with NULs between
                 problems.append(f"{current}: {label}")
+    return problems
+
+
+def main() -> int:
+    event = json.loads(sys.stdin.buffer.read().decode("utf-8-sig") or "{}")
+    command = (event.get("tool_input") or {}).get("command", "")
+    if not re.search(r"\bgit\b[^;|&]*\bcommit\b", command):
+        return 0
+
+    try:
+        problems = find_problems(command)
+    except Exception as e:  # noqa: BLE001  an unchecked commit must not pass
+        problems = [f"the check itself failed: {type(e).__name__}: {e}"]
 
     if problems:
         sys.stderr.write(
-            "Commit blocked: possible secrets in staged changes:\n  "
+            "Commit blocked: possible secrets in the changes:\n  "
             + "\n  ".join(sorted(set(problems)))
             + "\nMove the value to .env / CI secrets, unstage it, then commit again. "
             "If it is a false positive, tell the user and let them decide.\n"
