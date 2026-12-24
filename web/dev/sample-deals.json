@@ -57,6 +57,31 @@
    "min_sensible_stay_days": 9
   }
  ],
+ "origins": [
+  {
+   "iata": "KTW",
+   "name": "Katowice"
+  },
+  {
+   "iata": "POZ",
+   "name": "Poznań"
+  },
+  {
+   "iata": "WAW",
+   "name": "Warszawa"
+  }
+ ],
+ "after_deal": [
+  {
+   "operator": "r_pl",
+   "days": 3,
+   "n": 100,
+   "gone": 6,
+   "dearer": 9,
+   "same": 50,
+   "cheaper": 35
+  }
+ ],
  "deals": [
   {
    "as_of": "2026-12-04",
@@ -253,7 +278,10 @@
      "segment_avg": 1555.73,
      "segment_flights": 7
     }
-   ]
+   ],
+   "leave_days": 5,
+   "lowest_before": 1299.0,
+   "tracked_since": "2026-11-04"
   },
   {
    "as_of": "2026-12-04",
@@ -468,7 +496,10 @@
      "segment_avg": 2305.76,
      "segment_flights": 10
     }
-   ]
+   ],
+   "leave_days": 10,
+   "lowest_before": 1949.0,
+   "tracked_since": "2026-11-04"
   },
   {
    "as_of": "2026-12-04",
@@ -664,7 +695,10 @@
      "segment_avg": 925.05,
      "segment_flights": 13
     }
-   ]
+   ],
+   "leave_days": 5,
+   "lowest_before": 849.0,
+   "tracked_since": "2026-11-04"
   }
  ]
 }

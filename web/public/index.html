@@ -18,7 +18,10 @@
   <link rel="stylesheet" href="https://fonts.bunny.net/css?family=atkinson-hyperlegible:400,700&display=swap">
   <link rel="stylesheet" href="styles.css">
   <link rel="alternate" type="application/rss+xml" title="Czarterowe okazje" href="/feed.xml">
-  <script defer src="app.js"></script>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <script type="module" src="app.js"></script>
   <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
@@ -27,6 +30,9 @@
   <div class="topbar">
     <p class="brand"><span class="brand-mark" aria-hidden="true"></span>Czarterowe okazje</p>
     <nav class="topnav" aria-label="Sekcje">
+      <a href="/gdzie-polece">Gdzie polecę</a>
+      <a href="/ten-sam-lot">Ten sam lot taniej</a>
+      <a href="/kupic-czy-czekac">Kiedy kupić</a>
       <a href="/trasy/">Trasy</a>
       <a href="#last-minute">Last minute</a>
       <a href="#archiwum">Archiwum</a>
@@ -51,7 +57,19 @@
     <p class="status-loading">Wczytuję dane…</p>
   </section>
 
+  <section class="method watched" id="watched" aria-live="polite" hidden>
+    <h2>Obserwujesz</h2>
+    <ul></ul>
+    <p class="meta">Tę listę widać tylko w tej przeglądarce. Porównujemy dzisiejszą cenę z ceną z dnia, w którym zaczęto obserwować lot.</p>
+  </section>
+
   <main id="deals" tabindex="-1">
+    <fieldset class="segmented" id="lead" hidden>
+      <legend>Kiedy chcesz lecieć?</legend>
+      <label><input type="radio" name="lead" value="" checked><span>Kiedykolwiek <small id="lead-all"></small></span></label>
+      <label><input type="radio" name="lead" value="zaraz"><span>Mogę lecieć zaraz: do 14 dni <small id="lead-soon"></small></span></label>
+      <label><input type="radio" name="lead" value="pozniej"><span>Potrzebuję czasu: za 15+ dni <small id="lead-later"></small></span></label>
+    </fieldset>
     <div class="toolbar" id="toolbar" hidden>
       <label>Wylot z
         <select id="origin"><option value="">wszystkie</option></select>
@@ -62,18 +80,21 @@
       <label>Miesiąc wylotu
         <select id="month"><option value="">każdy</option></select>
       </label>
-      <label>Termin wylotu
-        <select id="lead">
-          <option value="">dowolny</option>
-          <option value="later">za 14+ dni</option>
-        </select>
-      </label>
       <label>Pobyt
         <select id="stay">
           <option value="">dowolny</option>
           <option value="0-6">do 6 dni</option>
           <option value="7-9">7–9 dni</option>
           <option value="10-999">10+ dni</option>
+        </select>
+      </label>
+      <label>Dni urlopu
+        <select id="leave">
+          <option value="">dowolnie</option>
+          <option value="4">do 4 dni</option>
+          <option value="5">do 5 dni</option>
+          <option value="6">do 6 dni</option>
+          <option value="8">do 8 dni</option>
         </select>
       </label>
       <label>Cena do (zł)
@@ -88,7 +109,7 @@
         </select>
       </label>
     </div>
-    <p class="empty" id="empty" hidden>Żadna okazja nie pasuje do tych filtrów. <button type="button" class="link-btn" id="reset">Pokaż wszystkie</button></p>
+    <p class="found" id="found" aria-live="polite" hidden><span id="found-text"></span> <button type="button" class="link-btn" id="reset">Wyczyść filtry</button></p>
     <ol class="strips" id="list"></ol>
     <nav class="pager" id="pager" aria-label="Strony okazji" hidden></nav>
   </main>
@@ -144,7 +165,13 @@
     <h3>Częste pytania</h3>
     <dl class="faq">
       <div><dt>Dlaczego u organizatora cena jest inna?</dt>
-      <dd>Ceny sprawdzamy kilka razy dziennie, a biura zmieniają je częściej. Podajemy cenę za jedną osobę dorosłą, w obie strony, z bagażem takim, jaki jest w ofercie biura. Przy dzieciach lub kilku osobach cena za osobę może być inna. Zawsze sprawdź cenę przed zakupem.</dd></div>
+      <dd>Ceny sprawdzamy kilka razy dziennie, a biura zmieniają je częściej. Podajemy cenę za jedną osobę dorosłą, w obie strony. Przy dzieciach lub kilku osobach cena za osobę może być inna. Zawsze sprawdź cenę przed zakupem.</dd></div>
+      <div><dt>Czy bagaż jest w cenie?</dt>
+      <dd>W r.pl, Itace, Exim Tours i Anex Tour bagaż rejestrowany jest w cenie biletu (zwykle 20 kg). TUI podaje cenę tylko z bagażem podręcznym i dolicza rejestrowany w następnym kroku rezerwacji: 140 zł, a na dalekich trasach 430 zł za osobę w obie strony. Sprawdziliśmy to 23 grudnia 2026. Piszemy o tym na każdej karcie, a ten sam lot w różnych biurach porównujemy z bagażem.</dd></div>
+      <div><dt>Jak liczycie dni urlopu?</dt>
+      <dd>To dni od poniedziałku do piątku od wylotu do powrotu, bez świąt. Liczymy też dzień wylotu i dzień powrotu, bo nie znamy godzin lotów. Jeśli lecisz wieczorem albo wracasz rano, możesz potrzebować mniej.</dd></div>
+      <div><dt>Czy pamiętacie moje filtry?</dt>
+      <dd>Zapisuje je tylko Twoja przeglądarka, na tym urządzeniu. Są też w adresie strony, więc możesz komuś wysłać link z gotowym wyborem.</dd></div>
       <div><dt>Skąd macie ceny?</dt>
       <dd>Z publicznych wyszukiwarek biletów czarterowych na stronach biur: r.pl, itaka.pl, tui.pl, exim.pl i anextour.com.pl. Nie sprzedajemy biletów i nie pośredniczymy w rezerwacji.</dd></div>
       <div><dt>Czy biura płacą za pokazanie okazji?</dt>

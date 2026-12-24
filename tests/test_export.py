@@ -118,7 +118,8 @@ def test_same_flight_at_other_operator_is_listed_in_also(db):  # noqa: F811
 
     payload = export_deals.build_payload(db, datetime(2027, 1, 15, 12, tzinfo=UTC))
     [d] = [d for d in payload["deals"] if d["flight_key"] == keys[0]]
-    assert d["also"] == [{"operator": "test2", "price": 1199.0, "offer_url": None, "is_deal": False}]
+    assert d["also"] == [{"operator": "test2", "price": 1199.0, "offer_url": None, "is_deal": False,
+                          "bag_fee": None}]
 
 
 def test_both_operators_flag_same_flight_one_card_cheapest_kept(db):  # noqa: F811
@@ -147,7 +148,8 @@ def test_both_operators_flag_same_flight_one_card_cheapest_kept(db):  # noqa: F8
     payload = export_deals.build_payload(db, datetime(2027, 1, 15, 12, tzinfo=UTC))
     cards = [d for d in payload["deals"] if d["flight_key"] in (keys[0], "test2|a")]
     assert [d["flight_key"] for d in cards] == ["test2|a"]
-    assert cards[0]["also"] == [{"operator": "test", "price": 1249.0, "offer_url": None, "is_deal": True}]
+    assert cards[0]["also"] == [{"operator": "test", "price": 1249.0, "offer_url": None, "is_deal": True,
+                                 "bag_fee": None}]
 
 
 def test_same_flight_normalizes_spelling():
@@ -179,6 +181,14 @@ def test_one_per_flight_tie_prefers_direct_link_then_flight_key():
     assert [d["flight_key"] for d in export_deals.one_per_flight(tied[::-1])] == ["r_pl|x"]
     linked = [{**tied[1]}, {**tied[0], "offer_url": "https://www.tui.pl/x"}]
     assert [d["flight_key"] for d in export_deals.one_per_flight(linked)] == ["tui|x"]
+
+
+def test_one_per_flight_compares_prices_with_a_checked_bag():
+    base = {"origin_iata": "WAW", "dest_iata": "LPA", "outbound_date": "2026-12-15",
+            "return_date": "2026-12-22", "flight_no": "ENT7557/ENT7558"}
+    cards = [{**base, "flight_key": "tui|x", "current_price": 1000.0, "bag_fee": 140},
+             {**base, "flight_key": "r_pl|x", "current_price": 1099.0, "bag_fee": 0}]
+    assert [d["flight_key"] for d in export_deals.one_per_flight(cards)] == ["r_pl|x"]
 
 
 def test_archive_lists_yesterdays_deal_with_what_happened_next(db):  # noqa: F811
@@ -228,3 +238,41 @@ def test_archive_applies_todays_own_drop_rule_to_pre_018_rows(db):  # noqa: F811
     archived = {a["flight_key"] for a in export_deals.build_payload(
         db, datetime(2027, 1, 16, 12, tzinfo=UTC))["archive"]["deals"]}
     assert keys[0] in archived and keys[1] not in archived
+
+
+def test_deal_carries_leave_days_and_lowest_earlier_price(db):  # noqa: F811
+    keys = [flight(db, i) for i in range(6)]
+    for k in keys:
+        history(db, k, 1600)
+        price(db, k, D, 1600)
+    price(db, keys[0], D - timedelta(days=50), 1200)  # older than the 30-day window, still counts
+    db.execute("update price_snapshots set price_last = 1249 where flight_key = %s and "
+               "snapshot_date = %s", (keys[0], D))
+    db.execute("select refresh_deals(%s)", (D,))
+    payload = export_deals.build_payload(db, datetime(2027, 1, 15, 12, tzinfo=UTC))
+    [d] = [d for d in payload["deals"] if d["flight_key"] == keys[0]]
+    assert (d["lowest_before"], d["tracked_since"]) == (1200.0, (D - timedelta(days=50)).isoformat())
+    assert d["leave_days"] == 6  # Wed 10 March - Wed 17 March 2027
+    assert {"iata": "XXO", "name": "XXO"} in payload["origins"]
+
+
+def test_after_deal_counts_outcomes_and_ignores_days_without_a_crawl(db):  # noqa: F811
+    keys = [flight(db, i) for i in range(6)]
+    for k in keys:
+        history(db, k, 1600)
+        price(db, k, D, 1600)
+    db.execute("update price_snapshots set price_last = 1249 where flight_key = any(%s) and "
+               "snapshot_date = %s", (keys[:4], D))
+    db.execute("select refresh_deals(%s)", (D,))
+
+    def after(as_of):
+        db.execute("delete from price_snapshots where snapshot_date > %s", (as_of,))
+        rows = export_deals.build_payload(db, datetime(2027, 2, 1, tzinfo=UTC))["after_deal"]
+        return [r for r in rows if r["operator"] == "test"]
+
+    price(db, keys[5], D + timedelta(days=4), 1600)  # nothing collected on day 3
+    assert after(D + timedelta(days=4)) == []
+    for k, p in zip(keys[:3], (1249, 1300, 1100), strict=True):  # keys[3] is gone
+        price(db, k, D + timedelta(days=3), p)
+    assert after(D + timedelta(days=3)) == [
+        {"operator": "test", "days": 3, "n": 4, "gone": 1, "dearer": 1, "same": 1, "cheaper": 1}]

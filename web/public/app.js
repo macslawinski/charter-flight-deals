@@ -1,6 +1,9 @@
 // Czarterowe okazje: renders deals.json (scripts/export_deals.py). No framework, no build.
 // All data goes into the DOM via textContent, never innerHTML.
 
+import { d, dayMonth, days, el, money, num, pct, plural, recall, remember } from "./lib.js";
+import { showWatched, watchButton } from "./watch.js";
+
 const CONFIG = {
   donateUrl: null,          // e.g. "https://buycoffee.to/<name>"; the link stays hidden while null
   // Per operator (deal.operator): display name, booking page, and when its data counts as stale
@@ -16,33 +19,13 @@ const CONFIG = {
 };
 const operatorInfo = (code) => CONFIG.operators[code] ?? { name: code, url: null, staleAfterHours: 20 };
 
-// useGrouping "always": pl-PL skips the separator for 4-digit numbers by default (1249 vs 1 249).
-const zl = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 0, useGrouping: "always" });
-const pct = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 1 });
-const num = new Intl.NumberFormat("pl-PL", { useGrouping: "always" });
-const dayMonth = new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "short" });
 const fullDate = new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "short", year: "numeric" });
 const dateTime = new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 
 const $ = (sel) => document.querySelector(sel);
-const d = (iso) => new Date(`${iso}T00:00:00`);
-
-function el(tag, attrs = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (k === "class") node.className = v;
-    else if (k === "style") for (const [p, val] of Object.entries(v)) node.style.setProperty(p, val);
-    else node.setAttribute(k, v);
-  }
-  for (const c of children.flat(Infinity)) if (c != null) node.append(c);
-  return node;
-}
-
-const money = (v) => `${zl.format(v)} zł`;
 // Link to this exact flight at the operator when the export has one (https only: it comes from their data).
 const offerUrl = (x) => (typeof x.offer_url === "string" && x.offer_url.startsWith("https://") ? x.offer_url : null);
 const cardId = (deal) => `lot-${deal.flight_key.replace(/[^A-Za-z0-9-]/g, "_")}`;
-const days = (n) => `${n} ${n === 1 ? "dzień" : "dni"}`;
 // Name of the baseline statistic (pipeline_params.baseline_stat); set once deals.json is loaded.
 const STAT_WORDS = {
   avg: { nom: "średnia", Nom: "Średnia", gen: "średniej", acc: "średnią", ins: "średnią" },
@@ -88,8 +71,9 @@ function renderStatus(data) {
 
   if (data.deals.length) {
     box.append(
-      el("h2", {}, dealsHeadline(data.deals.length)),
+      el("h2", {}, dealsHeadline(data.deals.length, byRoute(data.deals).length)),
       el("p", {}, `Ceny z ${fullDate.format(d(data.as_of))}, porównane z ${stat.ins} z ${data.params.window_days} poprzednich dni.`),
+      trackRecord(data.after_deal),
       meta,
     );
   } else if ((s.segments_with_baseline ?? 0) === 0) {
@@ -120,11 +104,17 @@ function renderStatus(data) {
   }
 }
 
-// Polish plural: plural(2, "lot", "loty", "lotów") -> "2 loty".
-const plural = (n, one, few, many) =>
-  `${num.format(n)} ${n === 1 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many}`;
+// Did our deals hold? All operators together, three days after the deal was first shown.
+function trackRecord(stats) {
+  const s = { n: 0, gone: 0, dearer: 0 };
+  for (const x of stats ?? []) if (x.days === 3) for (const k of Object.keys(s)) s[k] += x[k];
+  if (s.n < MIN_OUTCOMES) return null;
+  return el("p", {}, `Sprawdzamy się: z ${num.format(s.n)} okazji z ostatnich 60 dni po trzech dniach ${share(s.gone, s.n)} zniknęło z oferty, ` +
+    `${share(s.dearer, s.n)} zdrożało, a ${share(s.n - s.gone - s.dearer, s.n)} nadal kosztowało tyle samo lub mniej.`);
+}
 
-const dealsHeadline = (n) => `${plural(n, "okazja", "okazje", "okazji")} na dziś`;
+const dealsHeadline = (n, routes) =>
+  `Dziś ${plural(n, "okazja", "okazje", "okazji")} na ${num.format(routes)} ${routes === 1 ? "trasie" : "trasach"}`;
 
 function progressRow(label, value, max, text) {
   const share = Math.max(0, Math.min(1, value / max));
@@ -311,6 +301,9 @@ function market(deal, params) {
 }
 
 // Same physical flight at other operators (same route, dates and flight number), cheapest fare each.
+// Prices are compared with a checked bag: TUI adds it to the listed price (ingest/baggage.py).
+const withBag = (x) => x.price + (x.bag_fee ?? 0);
+
 function also(deal) {
   const others = deal.also ?? [];
   if (!others.length) return null;
@@ -318,14 +311,16 @@ function also(deal) {
     const info = operatorInfo(o.operator);
     const href = offerUrl(o) ?? info.url;
     const name = href ? el("a", { href, rel: "noopener", target: "_blank" }, info.name) : info.name;
-    return [name, ` ${money(o.price)}${o.is_deal ? " (też okazja)" : ""}`];
+    return [name, ` ${money(withBag(o))}${o.is_deal ? " (też okazja)" : ""}`];
   };
-  const best = others[0].price < deal.current_price ? others[0] : null;  // sorted by price in export
+  const own = withBag({ price: deal.current_price, bag_fee: deal.bag_fee });
+  const best = withBag(others[0]) < own ? others[0] : null;  // sorted by the same total in the export
   const rest = best ? others.slice(1) : others;
   return el("p", { class: "also" },
     best ? el("b", {}, "Ten sam lot taniej: ", label(best), ". ") : null,
     rest.length ? [`${best ? "Sprzedaje go też" : "Ten sam lot sprzedaje też"}: `,
-                   rest.flatMap((o, i) => [i ? ", " : "", ...label(o)]), "."] : null);
+                   rest.flatMap((o, i) => [i ? ", " : "", ...label(o)]), "."] : null,
+    [deal, ...others].some((o) => o.bag_fee) ? ` Porównujemy ceny z bagażem rejestrowanym (tu: ${money(own)}).` : null);
 }
 
 // window_end is as_of - 1, so this counts days from as_of to departure.
@@ -337,16 +332,45 @@ function lastMinute(deal) {
   return n <= LAST_MINUTE_DAYS ? el("span", { class: "badge" }, n <= 1 ? "Last minute: wylot jutro" : `Last minute: wylot za ${days(n)}`) : null;
 }
 
-function strip(deal, params) {
+// "Podobne loty zwykle 2 100 zł": the finding in plain words; the full formula is one tap away.
+function usual(deal) {
+  return el("p", { class: "usual" }, "Podobne loty kosztują zwykle ", el("b", {}, money(deal.baseline_used)),
+    deal.own_avg == null ? "." : [", a ten dotąd średnio ", el("b", {}, money(deal.own_avg)), "."]);
+}
+
+function lowestEver(deal) {
+  if (deal.lowest_before == null || deal.current_price >= deal.lowest_before) return null;
+  return el("span", { class: "badge low" }, `najtaniej, odkąd śledzimy ten lot (${fullDate.format(d(deal.tracked_since))})`);
+}
+
+// What happened to earlier deals of this operator three days after we first showed them.
+const MIN_OUTCOMES = 20;  // fewer flights say nothing
+const share = (part, all) => `${Math.round((100 * part) / all)}%`;
+
+function afterDeal(deal, stats) {
+  const s = (stats ?? []).find((x) => x.operator === deal.operator && x.days === 3);
+  if (!s || s.n < MIN_OUTCOMES) return null;
+  return el("p", { class: "market" }, el("b", {}, "Ile masz czasu? "),
+    `Sprawdziliśmy ${plural(s.n, "okazję", "okazje", "okazji")} ${operatorInfo(deal.operator).name} z ostatnich 60 dni. Po 3 dniach ` +
+    `${share(s.gone, s.n)} zniknęło z oferty, ${share(s.dearer, s.n)} zdrożało, ${share(s.same, s.n)} kosztowało tyle samo, ` +
+    `a ${share(s.cheaper, s.n)} jeszcze staniało. `, el("a", { href: "/kupic-czy-czekac" }, "Kupić teraz czy poczekać?"));
+}
+
+const leave = (deal) => (deal.leave_days == null ? "" : `, ${days(deal.leave_days)} urlopu`);
+
+function dates(deal) {
   const out = d(deal.outbound_date);
-  const back = deal.return_date ? d(deal.return_date) : null;
-  const when = back
-    ? `${dayMonth.format(out)} – ${fullDate.format(back)}, ${days(deal.stay_days)}`
+  return deal.return_date
+    ? `${dayMonth.format(out)} – ${fullDate.format(d(deal.return_date))}, ${days(deal.stay_days)}`
     : `${fullDate.format(out)}, w jedną stronę`;
+}
+
+function stripParts(deal, data) {
+  const params = data.params;
   const op = operatorInfo(deal.operator);
   const direct = offerUrl(deal);
   const href = direct ?? op.url;
-  return el("li", { class: "strip", id: cardId(deal) },
+  return [
     el("div", { class: "strip-route" },
       el("span", { "aria-hidden": "true" }, deal.origin_iata),
       el("span", { "aria-hidden": "true" }, deal.dest_iata),
@@ -355,14 +379,16 @@ function strip(deal, params) {
     el("div", { class: "strip-body" },
       el("h3", {}, `${deal.origin_name} – ${deal.dest_name}`, deal.dest_country ? `, ${deal.dest_country}` : "",
         deal.deal_since === deal.as_of ? el("span", { class: "badge" }, "nowa") : null),
-      el("p", { class: "when" }, when, lastMinute(deal)),
-      equation(deal, params),
+      el("p", { class: "when" }, dates(deal) + leave(deal), lastMinute(deal), lowestEver(deal)),
+      usual(deal),
       also(deal),
       el("details", { class: "more" },
-        el("summary", {}, "Wyliczenie i historia ceny"),
+        el("summary", {}, "Dlaczego to okazja: wyliczenie i historia ceny"),
+        equation(deal, params),
         ruler(deal),
         proof(deal, params),
         historyChart(deal),
+        afterDeal(deal, data.after_deal),
         market(deal, params),
         deal.route_slug ? el("p", { class: "route-link" },
           el("a", { href: `/trasy/${deal.route_slug}` }, `Wszystkie loty ${deal.origin_name} – ${deal.dest_name} i kalendarz cen`)) : null)),
@@ -371,9 +397,45 @@ function strip(deal, params) {
       el("span", { class: "meta" },
         el("span", { class: "per" }, deal.return_date ? "za osobę, w obie strony" : "za osobę"),
         el("span", { class: "off" }, `−${pct.format(deal.discount_pct)}%`)),
+      deal.bag_fee == null ? null : el("span", { class: "bag" }, deal.bag_fee
+        ? `+ ${money(deal.bag_fee)} za bagaż rejestrowany: ${op.name} dolicza go przy rezerwacji` : "bagaż rejestrowany w cenie"),
       href ? el("a", { class: "cta", href, rel: "noopener", target: "_blank" },
         direct ? `Ten lot na ${op.name}` : `Szukaj na ${op.name}`) : null,
-      shareButton(deal)));
+      deal.route_slug ? watchButton({ slug: deal.route_slug, name: `${deal.origin_name} – ${deal.dest_name}`,
+        out: deal.outbound_date, ret: deal.return_date, op: deal.operator, price: deal.current_price }) : null,
+      shareButton(deal))];
+}
+
+// One card per route: its best deal in full, the other dates folded into one line each. A folded
+// date gets its own card content when first opened (some routes have 30 deals).
+function strip(group, data) {
+  const [best, ...rest] = group;
+  const from = Math.min(...rest.map((x) => x.current_price));
+  return el("li", { class: "strip", id: cardId(best) }, stripParts(best, data),
+    rest.length ? el("details", { class: "dates" },
+      el("summary", {}, `Jeszcze ${plural(rest.length, "okazja", "okazje", "okazji")} na tej trasie, ${rest.length > 1 ? "od" : "za"} ${money(from)}`),
+      rest.map((x) => dateRow(x, data))) : null);
+}
+
+function dateRow(deal, data) {
+  const row = el("details", { class: "date-row", id: cardId(deal) },
+    el("summary", {},
+      el("span", { class: "d" }, dates(deal), el("small", {}, `${operatorInfo(deal.operator).name}${leave(deal)}`)),
+      el("b", {}, money(deal.current_price)),
+      el("span", { class: "off" }, `−${pct.format(deal.discount_pct)}%`)));
+  row.addEventListener("toggle", () => row.append(el("div", { class: "strip" }, stripParts(deal, data))), { once: true });
+  return row;
+}
+
+// Deals of one route stay together; groups and the dates inside follow the chosen order.
+function byRoute(rows) {
+  const routes = new Map();
+  for (const x of rows) {
+    const k = `${x.origin_iata}-${x.dest_iata}`;
+    if (!routes.has(k)) routes.set(k, []);
+    routes.get(k).push(x);
+  }
+  return [...routes.values()];
 }
 
 // Copy (or natively share) a link that opens the page on this card.
@@ -397,15 +459,56 @@ const SORTS = {
   newest: (a, b) => (b.deal_since ?? b.as_of).localeCompare(a.deal_since ?? a.as_of) || b.discount_pct - a.discount_pct,
 };
 
-const FILTERS = ["#origin", "#country", "#month", "#lead", "#stay", "#max-price"];
+// Filter control -> its name in the address (?z=KTW&cena=2000) and in the visitor's browser storage.
+const FILTERS = { "#origin": "z", "#country": "kraj", "#month": "miesiac", "#stay": "pobyt", "#leave": "urlop", "#max-price": "cena" };
+const LEAD = "termin", SORT = "kolejnosc", STORE = "filtry";
+const leadChoice = () => $("#lead input:checked").value;
+const setLead = (v) => { ($(`#lead input[value="${CSS.escape(v)}"]`) ?? $("#lead input")).checked = true; };
+
+function readFilters() {
+  const out = {};
+  for (const [sel, name] of Object.entries(FILTERS)) if ($(sel).value) out[name] = $(sel).value;
+  if (leadChoice()) out[LEAD] = leadChoice();
+  if ($("#sort").value !== "discount") out[SORT] = $("#sort").value;
+  return out;
+}
+
+function applyFilters(f) {
+  for (const [sel, name] of Object.entries(FILTERS)) {
+    $(sel).value = f[name] ?? "";
+    if ($(sel).selectedIndex === -1) $(sel).value = "";  // e.g. a remembered month that has passed
+  }
+  setLead(f[LEAD] ?? "");
+  $("#sort").value = f[SORT] ?? "discount";
+  if ($("#sort").selectedIndex === -1) $("#sort").value = "discount";
+}
+
+// An address with filters wins over the remembered ones: it is what somebody shared.
+function savedFilters() {
+  const q = Object.fromEntries([...new URLSearchParams(location.search)]
+    .filter(([k]) => [...Object.values(FILTERS), LEAD, SORT].includes(k)));
+  if (Object.keys(q).length) return q;
+  return recall(STORE, {});
+}
+
+function saveFilters() {
+  const f = readFilters();
+  const q = new URLSearchParams(location.search);
+  for (const k of [...Object.values(FILTERS), LEAD, SORT]) q.delete(k);
+  for (const [k, v] of Object.entries(f)) q.set(k, v);
+  history.replaceState(null, "", `${location.pathname}${String(q) && `?${q}`}`);
+  remember(STORE, f);
+}
 
 function matches(x) {
+  const lead = leadChoice(), soon = leadDays(x) <= LAST_MINUTE_DAYS;
   const origin = $("#origin").value, country = $("#country").value, month = $("#month").value;
   const [lo, hi] = ($("#stay").value || "0-999").split("-").map(Number);
   const max = Number($("#max-price").value) || Infinity;
   return (!origin || x.origin_iata === origin) && (!country || x.dest_country === country)
     && (!month || x.outbound_date.startsWith(month))
-    && (!$("#lead").value || leadDays(x) > LAST_MINUTE_DAYS)
+    && (!lead || (lead === "zaraz") === soon)
+    && (!$("#leave").value || (x.leave_days != null && x.leave_days <= Number($("#leave").value)))
     && (x.stay_days == null || (x.stay_days >= lo && x.stay_days <= hi))
     && x.current_price <= max;
 }
@@ -414,12 +517,16 @@ function renderDeals(data) {
   const list = $("#list");
   const sort = $("#sort").value;
   const rows = data.deals.filter(matches);
-  $("#empty").hidden = rows.length > 0;
   rows.sort(SORTS[sort]);
-  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const routes = byRoute(rows);
+  $("#found").hidden = rows.length === data.deals.length;
+  $("#found-text").textContent = rows.length
+    ? `Pasujące okazje: ${num.format(rows.length)} z ${num.format(data.deals.length)}.`
+    : "Żadna okazja nie pasuje do tych filtrów.";
+  const pages = Math.max(1, Math.ceil(routes.length / PAGE_SIZE));
   page = Math.min(page, pages);
   list.start = (page - 1) * PAGE_SIZE + 1;
-  list.replaceChildren(...rows.slice(list.start - 1, page * PAGE_SIZE).map((x) => strip(x, data.params)));
+  list.replaceChildren(...routes.slice(list.start - 1, page * PAGE_SIZE).map((g) => strip(g, data)));
   renderPager(data, pages);
 }
 
@@ -451,35 +558,43 @@ function fillSelect(sel, pairs) {
 function setupToolbar(data) {
   if (!data.deals.length) return;
   const byName = (a, b) => a[1].localeCompare(b[1], "pl");
-  fillSelect("#origin", [...new Map(data.deals.map((x) => [x.origin_iata, x.origin_name]))].sort(byName));
+  const perOrigin = (iata) => data.deals.filter((x) => x.origin_iata === iata).length;
+  // Every airport with flights, so yours can be remembered also on a day without deals.
+  fillSelect("#origin", data.origins.map((o) => [o.iata, `${o.name} (${perOrigin(o.iata)})`]).sort(byName));
   fillSelect("#country", [...new Set(data.deals.map((x) => x.dest_country).filter(Boolean))]
     .map((c) => [c, c]).sort(byName));
   const monthName = new Intl.DateTimeFormat("pl-PL", { month: "long", year: "numeric" });
   fillSelect("#month", [...new Set(data.deals.map((x) => x.outbound_date.slice(0, 7)))].sort()
     .map((m) => [m, monthName.format(d(`${m}-01`))]));
-  $("#toolbar").hidden = false;
-  const rerender = () => { page = 1; renderDeals(data); };
-  for (const sel of [...FILTERS, "#sort"]) $(sel).addEventListener(sel === "#max-price" ? "input" : "change", rerender);
-  $("#reset").addEventListener("click", () => { for (const sel of FILTERS) $(sel).value = ""; rerender(); });
+  const soon = data.deals.filter((x) => leadDays(x) <= LAST_MINUTE_DAYS).length;
+  $("#lead-all").textContent = `(${data.deals.length})`;
+  $("#lead-soon").textContent = `(${soon})`;
+  $("#lead-later").textContent = `(${data.deals.length - soon})`;
+  $("#toolbar").hidden = $("#lead").hidden = false;
+  applyFilters(savedFilters());
+  const rerender = () => { page = 1; saveFilters(); renderDeals(data); };
+  for (const sel of [...Object.keys(FILTERS), "#lead", "#sort"]) $(sel).addEventListener(sel === "#max-price" ? "input" : "change", rerender);
+  $("#reset").addEventListener("click", () => { applyFilters({ [SORT]: $("#sort").value }); rerender(); });
 }
 
 // A shared link (#lot-...) opens the page that holds that card, with filters cleared.
 function showLinked(data) {
   const id = decodeURIComponent(location.hash.slice(1));
   if (!id.startsWith("lot-")) return;
-  const sorted = [...data.deals].sort(SORTS[$("#sort").value]);
-  const i = sorted.findIndex((x) => cardId(x) === id);
+  const routes = byRoute([...data.deals].sort(SORTS[$("#sort").value]));
+  const i = routes.findIndex((g) => g.some((x) => cardId(x) === id));
   if (i < 0) {
     $("#list").before(el("p", { class: "empty" }, "Ta okazja już wygasła: lot zdrożał albo zniknął z oferty. Poniżej aktualne okazje."));
     return;
   }
-  for (const sel of FILTERS) $(sel).value = "";  // the browser may restore filters on reload
+  applyFilters({ [SORT]: $("#sort").value });  // shown once without filters; the remembered ones stay
   page = Math.floor(i / PAGE_SIZE) + 1;
   renderDeals(data);
   const card = document.getElementById(id);
   card?.classList.add("linked");
-  const more = card?.querySelector("details.more");
-  if (more) more.open = true;
+  const folded = card?.closest("details.dates");  // not the route's best deal: unfold its line
+  if (folded) folded.open = card.open = true;
+  else if (card) card.querySelector("details.more").open = true;
   card?.scrollIntoView({ block: "start" });
 }
 
@@ -620,6 +735,7 @@ function setupDonate() {
 
 async function main() {
   setupDonate();
+  showWatched($("#watched"));
   try {
     const data = await load();
     stat = STAT_WORDS[data.params.baseline_stat] ?? STAT_WORDS.avg;

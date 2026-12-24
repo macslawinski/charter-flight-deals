@@ -1,16 +1,17 @@
 name: web
 
-# Export deals.json from Supabase and deploy web/ to Vercel (production).
+# Export deals.json from Supabase and deploy web/ to Vercel: production from main, a preview from any
+# other branch (gh workflow run web.yml --ref <branch>; the address is in the log and on Vercel).
 # Runs after every ingest (called from ingest.yml), on pushes that touch the page, or by hand.
 on:
   workflow_call:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["web/**", "scripts/export_deals.py", "scripts/build_pages.py", "ingest/airports.py", ".github/workflows/web.yml"]
+    paths: ["web/**", "scripts/**", "ingest/airports.py", "ingest/baggage.py", ".github/workflows/web.yml"]
 
 concurrency:
-  group: web-deploy
+  group: web-deploy-${{ github.ref }}
   cancel-in-progress: false
 
 env:
@@ -36,6 +37,7 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
       - name: Deploy to Vercel
         working-directory: web
-        run: npx --yes vercel@69.8.0 deploy --prod --yes --token "$VERCEL_TOKEN"
+        run: npx --yes vercel@69.8.0 deploy $TARGET --yes --token "$VERCEL_TOKEN"
         env:
+          TARGET: ${{ github.ref == 'refs/heads/main' && '--prod' || '' }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
