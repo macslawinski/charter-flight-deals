@@ -49,7 +49,7 @@ def leave_text(n: int) -> str:
 
 def best_trips(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Per route and month: the cheapest trip, then dearer ones only if they take less leave.
-    Cheapest first over the whole list."""
+    Cheapest first over the whole list. No sorting by date on top: nearer, dearer trips are not here."""
     groups: dict[tuple[str, ...], list[dict[str, Any]]] = defaultdict(list)
     for r in rows:
         if r["return_date"]:
@@ -73,7 +73,7 @@ def _item(r: dict[str, Any], hidden: bool, off: list[date]) -> str:
     if url:
         name = f'<a href="{escape(url)}" rel="noopener" target="_blank">{name}</a>'
     return (f'<li class="offer" data-group="{r["dest_iata"]}" data-z="{r["origin_iata"]}" data-m="{r["outbound_date"].isoformat()[:7]}" '
-            f'data-kraj="{escape(r["dest_country"] or "")}" data-d="{r["outbound_date"].isoformat()}" data-cena="{total(r):.0f}" data-urlop="{n}"{" hidden" if hidden else ""}>'
+            f'data-kraj="{escape(r["dest_country"] or "")}" data-cena="{total(r):.0f}" data-urlop="{n}"{" hidden" if hidden else ""}>'
             f'<div><h3><a href="/trasy/{route_slug(r["origin_iata"], r["dest_name"], r["dest_iata"])}">{escape(r["dest_name"])}</a>{country}</h3>'
             f'<p class="when">z {escape(origin_gen(r["origin_iata"]))}, {dates(r)}</p>'
             f'<p class="fares"><span>{leave_text(n)}{f" zamiast {n + saved}" if saved else ""}</span><span>{name}</span></p></div>'
@@ -88,7 +88,7 @@ def _block(rows: list[dict[str, Any]], off: list[date], months: bool) -> str:
                + select("Urlop", "urlop", leaves, "bez znaczenia").replace("<select ", '<select data-op="max" ', 1))
     first: set[str] = set()  # one item per destination without JavaScript too
     items = [_item(r, r["dest_iata"] in first or len(first) >= SHOWN or bool(first.add(r["dest_iata"])), off) for r in trips]
-    return list_block(filters, [("cena:asc", "najniższa cena"), ("urlop:asc", "najmniej urlopu"), ("d:asc", "najbliższy wylot")], items)
+    return list_block(filters, [("cena:asc", "najniższa cena"), ("urlop:asc", "najmniej urlopu")], items)
 
 
 NOTE = """    <p class="meta">Dla każdego kierunku pokazujemy najtańszy lot, który pasuje do wyboru. Cena za osobę w obie strony, z bagażem rejestrowanym.
@@ -182,7 +182,8 @@ def render_breaks(found: list[tuple[str, str, list[date], list[dict[str, Any]]]]
 
 
 def trip_pages(rows: list[dict[str, Any]], as_of: date) -> dict[str, str]:
-    """Path -> HTML."""
+    """Path -> HTML. Prices include a bag, so a flight whose bag fee is unknown would look too cheap."""
+    rows = [r for r in rows if bag_fee(r["operator"], r["zone"]) is not None]
     found = breaks(rows, as_of)
     return {"/gdzie-polece": render_budget(rows, as_of), "/dlugie-weekendy": render_breaks(found, as_of),
             **{f"/dlugi-weekend/{slug}": render_break(slug, name, off, trips, as_of) for slug, name, off, trips in found}}
