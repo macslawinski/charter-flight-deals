@@ -177,8 +177,8 @@ Cold start is expected: the first deals appear only after enough history accumul
   segment with too few flights yields no deal; a 10% drop is not flagged).
 - After merging a change to code Anex runs on (`ingest/run.py`, `http_client.py`, `store.py`, `config.py`,
   `models.py`, `sources/_common.py`, `sources/anex.py`; also `last_minute.py`, `sources/_packages.py`,
-  `sources/anex_lm.py`, which `anex-health` does not watch): `homeassistant-addon/deploy.ps1` + Rebuild in HA. The
-  `anex-health` job in `ingest.yml` fails until then.
+  `sources/anex_lm.py`, which `data-health` does not watch): `homeassistant-addon/deploy.ps1` + Rebuild in HA. The
+  `data-health` job in `ingest.yml` fails until then (also when flights of Anex, Itaka, TUI or Exim are over 30 h old).
 - Secrets: the git pre-commit hook `.githooks/` checks what is staged. It works only after
   `git config core.hooksPath .githooks` (once per clone). Never commit with `--no-verify`.
 - Ingestion supports `--dry-run` and `--from-file sample.json` for testing without the network/DB.

@@ -28,7 +28,7 @@ Leave branches alone unless the user asks to delete them.
 - Changed crawl code reaches GitHub on the next scheduled run (00:17, 08:17, 16:17 UTC): say when. Don't start
   extra crawls just to test.
 - Did the PR change the code Anex runs on? The list is in `CLAUDE.md`, Working conventions, plus the
-  `[sources.anex]` block of `config/sources.toml`. If so, do section 4, or `anex-health` fails until it is done.
+  `[sources.anex]` block of `config/sources.toml`. If so, do section 4, or `data-health` fails until it is done.
 
 ## 4. Anex add-on in Home Assistant
 1. On an up-to-date `main` (the script copies local files):
@@ -40,7 +40,7 @@ Leave branches alone unless the user asks to delete them.
 3. The add-on must be stopped (it runs ~10 min from 00:30 and 16:30 Warsaw time). Menu ⋮ → **Przebuduj** (Rebuild).
    The panel confirms nothing.
 4. Confirm in `/config/logs?provider=supervisor`: `App 'local_charter_anex' successfully rebuilt`.
-5. Don't start it by hand. `anex-health` turns green after the next scheduled Anex run.
+5. Don't start it by hand. `data-health` turns green after the next scheduled Anex run.
 
 ## Report (Polish, short)
 What was merged, whether the deploy passed, the production link, and what is still waiting (Rebuild, next run,

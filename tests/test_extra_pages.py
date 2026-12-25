@@ -145,4 +145,5 @@ def test_written_pages_have_the_sections_app_js_fills():
     pages = extra_pages.written_pages()
     assert 'id="archiwum"' in pages["/archiwum"] and 'id="archive-summary"' in pages["/archiwum"]
     assert 'id="jak-liczymy"' in pages["/jak-liczymy"] and "Częste pytania" in pages["/jak-liczymy"]
+    assert 'id="prywatnosc"' in pages["/jak-liczymy"] and 'id="kontakt" hidden' in pages["/jak-liczymy"]
     assert all("/app.js" in html and html.count("<h1>") == 1 for html in pages.values())

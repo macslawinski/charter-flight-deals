@@ -6,6 +6,7 @@ import { showWatched, watchButton } from "./watch.js";
 
 const CONFIG = {
   donateUrl: null,          // e.g. "https://buycoffee.to/<name>"; the link stays hidden while null
+  contactEmail: null,       // shown to visitors; "Zła cena?" and the contact line stay hidden while null
   // Per operator (deal.operator): display name, booking page, and when its data counts as stale
   // (one missed run plus queue delay: r.pl runs every 8 h, Itaka, TUI and Exim at 00:17 and 16:17 UTC).
   operators: {
@@ -418,7 +419,8 @@ function stripParts(deal, data) {
         direct ? `Ten lot na ${op.name}` : `Szukaj na ${op.name}`) : null,
       deal.route_slug ? watchButton({ slug: deal.route_slug, name: `${deal.origin_name} – ${deal.dest_name}`,
         out: deal.outbound_date, ret: deal.return_date, op: deal.operator, price: deal.current_price }) : null,
-      shareButton(deal))];
+      shareButton(deal),
+      reportLink(deal))];
 }
 
 // One card per route: its best deal in full, the other dates folded into one line each. A folded
@@ -465,6 +467,15 @@ function shareButton(deal) {
     } catch { /* user closed the share sheet */ }
   });
   return b;
+}
+
+// A ready e-mail that says which price is meant. Hidden until there is an address (CONFIG.contactEmail).
+function reportLink(deal) {
+  if (!CONFIG.contactEmail) return null;
+  const subject = `Zła cena: ${deal.origin_name} – ${deal.dest_name}, ${dates(deal)}`;
+  const body = `Na stronie: ${money(deal.current_price)} (${operatorInfo(deal.operator).name}, ${fullDate.format(d(deal.as_of))})\n` +
+    `${location.origin}${location.pathname}#${cardId(deal)}\n\nU organizatora widzę: `;
+  return el("a", { class: "link-btn share", href: `mailto:${CONFIG.contactEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}` }, "Zła cena?");
 }
 
 const SORTS = {
@@ -753,8 +764,16 @@ function setupDonate() {
   $("#donate").hidden = false;
 }
 
+function setupContact() {
+  if (!CONFIG.contactEmail || !$("#kontakt")) return;
+  $("#contact-link").href = `mailto:${CONFIG.contactEmail}`;
+  $("#contact-link").textContent = CONFIG.contactEmail;
+  $("#kontakt").hidden = false;
+}
+
 async function main() {
   setupDonate();
+  setupContact();
   if ($("#watched")) showWatched($("#watched"));
   try {
     const data = await load();

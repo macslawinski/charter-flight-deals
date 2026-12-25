@@ -1,9 +1,10 @@
-"""Fail when Anex data is stale or its Home Assistant add-on runs old code (ingest.yml, anex-health).
+"""Fail when an operator's flights are stale or the Anex add-on runs old code (ingest.yml, data-health).
 
     python scripts/check_anex.py [--database-url URL]
 
 Anex is crawled from home by a hand-deployed copy of this repo (homeassistant-addon/), outside the
-hourly retry, so nothing else notices when it stops or falls behind. GitHub emails the failed job.
+hourly retry, so nothing else notices when it stops or falls behind. A failed Itaka, TUI or Exim crawl
+leaves its run green (continue-on-error). GitHub emails the failed job.
 """
 
 from __future__ import annotations
@@ -23,6 +24,8 @@ from ingest.config import load_settings
 from ingest.run import code_version
 
 MAX_AGE = timedelta(hours=30)  # two runs a day; same limit as staleAfterHours in web/public/app.js
+# r.pl is not here: its crawl fails the run itself.
+ON_GITHUB = {"itaka": "Itaka", "tui": "TUI", "exim": "Exim"}
 
 
 def problems(conn: psycopg.Connection[Any], now: datetime, expected_version: str) -> list[str]:
@@ -44,8 +47,19 @@ def problems(conn: psycopg.Connection[Any], now: datetime, expected_version: str
     return found
 
 
+def stale(conn: psycopg.Connection[Any], now: datetime) -> list[str]:
+    clean = dict(conn.execute(
+        """select operator, max(fetched_at) from raw_fetches
+           where operator = any(%s) and fetched_at <= %s
+             and parse_ok and not coalesce((response->>'truncated')::boolean, false)
+           group by operator""", (list(ON_GITHUB), now)).fetchall())
+    return [f"no complete {name} crawl since {clean.get(op) or 'the oldest kept fetch'}: see parse_error and "
+            "response->>'fetch_error' in raw_fetches (403 = blocked, don't re-run)"
+            for op, name in ON_GITHUB.items() if op not in clean or now - clean[op] > MAX_AGE]
+
+
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Check the Anex add-on's freshness and code version.")
+    ap = argparse.ArgumentParser(description="Check data freshness and the Anex add-on's code version.")
     ap.add_argument("--database-url", help="override DATABASE_URL")
     args = ap.parse_args()
     settings = load_settings()
@@ -54,7 +68,8 @@ def main() -> int:
         print("DATABASE_URL is not set")
         return 2
     with store.connect(url) as conn:
-        found = problems(conn, datetime.now(UTC), code_version(settings.sources["anex"]))
+        now = datetime.now(UTC)
+        found = problems(conn, now, code_version(settings.sources["anex"])) + stale(conn, now)
     for p in found:
         print(f"::error::{p}")
     return 1 if found else 0

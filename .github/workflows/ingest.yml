@@ -85,8 +85,9 @@ jobs:
 
   # Anex is not crawled here: its API answers 403 to GitHub's runners. It runs from the home
   # connection as a Home Assistant add-on (homeassistant-addon/), before the 00:17/16:17 crons.
-  # Alert (failed job = GitHub email): Anex data older than 30 h, or the add-on runs old code.
-  anex-health:
+  # Alert (failed job = GitHub email): flights of Anex, Itaka, TUI or Exim older than 30 h, or the
+  # add-on runs old code.
+  data-health:
     if: ${{ inputs.sources == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
