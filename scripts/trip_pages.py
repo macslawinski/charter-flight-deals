@@ -21,7 +21,7 @@ from extra_pages import (
     total,
 )
 from leave_days import holidays, leave_days
-from page_base import SITE_URL, breadcrumbs, day, op_name, origin_gen, page, plural, short_link, zl
+from page_base import SITE_URL, breadcrumbs, day, op_name, origin_gen, page, plural, short_link, stay, zl
 
 from ingest.baggage import bag_fee
 
@@ -151,7 +151,7 @@ def render_break(slug: str, name: str, off: list[date], rows: list[dict[str, Any
     <h1>{escape(name)}: dokąd polecieć</h1>
     <p class="lede">{'Dni wolne wypadają' if len(off) > 1 else 'Dzień wolny wypada'} {_when(off)}. Jeśli wtedy polecisz, zużyjesz mniej urlopu.
       Najtańszy wyjazd: {escape(origin_name(best['origin_iata']))} – {escape(best['dest_name'])}, {dates(best)}, za <b>{zl(total(best))}</b>.
-      Najmniej urlopu: <b>{leave_text(leave(least))}</b> ({escape(origin_name(least['origin_iata']))} – {escape(least['dest_name'])}, {zl(total(least))}).</p>
+      Najmniej urlopu: <b>{stay(leave(least))}</b> ({escape(origin_name(least['origin_iata']))} – {escape(least['dest_name'])}, {zl(total(least))}).</p>
 {NOTE}{_block(rows, off, months=False)}  </main>
 """
     return page(f"{name}: loty czarterowe od {zl(total(best))} | Czarterowe okazje",
