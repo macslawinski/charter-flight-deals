@@ -25,6 +25,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The branch as it is now: an ingest run lasts ~30 min and would otherwise put back the code from
+          # before a merge made in the meantime (2026-12-25, PR #134).
+          ref: ${{ github.ref }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

@@ -19,7 +19,7 @@ python -m http.server 8765 -d web --bind 127.0.0.1
 | Page | Written by | What it shows |
 |---|---|---|
 | `/trasy/`, `/loty-z/`, `/loty-do/` | `build_pages.py` | routes, departure airports, destinations (the last two with their own RSS) |
-| `/last-minute` | `extra_pages.py` + `pages/last-minute.html` | TUI packages whose hotel adds up to 100 zł a night to the cheapest flight alone on the same days; packages that got cheaper |
+| `/last-minute` | `extra_pages.py` + `pages/last-minute.html` | TUI packages at most 100 zł a night dearer than the cheapest flight alone on the same days (the full price is the big number); packages that got cheaper |
 | `/archiwum`, `/jak-liczymy` | `extra_pages.py` + `pages/*.html` | ended deals; the method, today's example and the FAQ |
 | `/ten-sam-lot` | `extra_pages.py` | the same flight at different operators, checked bag included (`ingest/baggage.py`) |
 | `/kupic-czy-czekac` | `extra_pages.py` | what happened to the price of flights that have already left |

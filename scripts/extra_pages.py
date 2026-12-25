@@ -187,7 +187,8 @@ def hotel_extras(rows: list[dict[str, Any]], packages: list[dict[str, Any]],
 
 def _hotel_item(rank: int, extra: float, p: dict[str, Any], r: dict[str, Any]) -> str:
     nights = plural(p["nights"], "noc", "noce", "nocy")
-    hotel = f"Z hotelem {zl(-extra)} taniej" if extra < 0 else f"Hotel za {zl(extra)}"
+    # The hotel cannot be bought for the difference, so never word it as a price ("hotel za 79 zł").
+    hotel = f"Z hotelem {zl(abs(extra))} {'mniej' if extra < 0 else 'więcej'} niż sam lot"
     return (f'<li class="offer" data-z="{r["origin_iata"]}" data-kraj="{escape(r["dest_country"] or "")}" data-rank="{rank}" '
             f'data-d="{r["outbound_date"].isoformat()}" data-cena="{p["price"]:.0f}"{" hidden" if rank >= SHOWN_HOTELS else ""}>'
             f'<div><h3><a href="{escape(p["url"])}" rel="noopener" target="_blank">{escape(p["name"])}</a>, {escape(p["place"])}</h3>'
@@ -195,7 +196,7 @@ def _hotel_item(rank: int, extra: float, p: dict[str, Any], r: dict[str, Any]) -
             f'{r["return_date"].year}, {nights}, {escape(p["board"])}</p>'
             f'<ul class="fares"><li>Najtańszy sam lot: {escape(op_name(r["operator"]))} <b>{zl(total(r))}</b>{_bag_note(r)}</li>'
             f'<li>{hotel}</li></ul></div>'
-            f'<p class="gap"><small>lot i hotel w TUI</small><b>{zl(p["price"])}</b><small>za osobę</small></p></li>')
+            f'<p class="gap"><small>lot i hotel w TUI</small><b>{zl(p["price"])}</b><small>za osobę przy 2 dorosłych</small></p></li>')
 
 
 def render_last_minute(rows: list[dict[str, Any]], packages: list[dict[str, Any]] | None, as_of: date) -> str:
@@ -204,19 +205,19 @@ def render_last_minute(rows: list[dict[str, Any]], packages: list[dict[str, Any]
     if packages is None:
         summary = "Dziś nie mamy jeszcze cen wycieczek, więc nie ma czego porównać."
     elif not found:
-        summary = f"Dziś żaden hotel nie kosztuje mniej niż {zl(MAX_PER_NIGHT)} za noc ponad cenę samego lotu."
+        summary = f"Dziś każda wycieczka jest droższa od samego lotu o ponad {zl(MAX_PER_NIGHT)} za noc."
     else:
         cheaper = sum(x[0] < 0 for x in found)
-        summary = (f"Dziś ({day(as_of)}) mamy {plural(len(found), 'wycieczkę', 'wycieczki', 'wycieczek')}, w których hotel kosztuje "
-                   f"najwyżej {zl(MAX_PER_NIGHT)} za noc ponad cenę samego lotu w tych samych dniach."
+        summary = (f"Dziś ({day(as_of)}) mamy {plural(len(found), 'wycieczkę', 'wycieczki', 'wycieczek')} w cenie wyższej "
+                   f"najwyżej o {zl(MAX_PER_NIGHT)} za noc od samego lotu w tych samych dniach. Duża cena przy każdej to całość: lot i hotel."
                    + (f" <b>Tańsze niż sam lot: {cheaper}.</b>" if cheaper else ""))
     flights = [r for _, _, r in found]
     block = list_block(origin_select(flights) + country_select(flights),
-                       [("rank:asc", "najmniejsza dopłata"), ("cena:asc", "najniższa cena"), ("d:asc", "najbliższy wylot")],
+                       [("rank:asc", "najbliżej ceny lotu"), ("cena:asc", "najniższa cena"), ("d:asc", "najbliższy wylot")],
                        [_hotel_item(i, *x) for i, x in enumerate(found)], SHOWN_HOTELS) if found else ""
     body = f"""  <main class="route">
 {breadcrumbs([("Czarterowe okazje", "/"), ("Last minute z hotelem", "/last-minute")])}    <h1>Last minute z hotelem</h1>
-    <h2>Hotel prawie w cenie lotu</h2>
+    <h2>Lot z hotelem niewiele droższy niż sam lot</h2>
     <p class="lede">{summary}</p>
     <p class="meta">Porównujemy wycieczki TUI (czarter i hotel, wylot w ciągu 3 tygodni) z najtańszym samym lotem we wszystkich naszych biurach:
       to samo lotnisko, ten sam kierunek, te same dni wylotu i powrotu. Obie ceny są z bagażem rejestrowanym, ale limit kilogramów bywa inny.
@@ -224,8 +225,8 @@ def render_last_minute(rows: list[dict[str, Any]], packages: list[dict[str, Any]
       Przejazd z lotniska do hotelu jest zwykle dodatkowo płatny. Ceny mogły się zmienić od ostatniego sprawdzenia.</p>
 {block}{(PAGES / "last-minute.html").read_text(encoding="utf-8")}  </main>
 """
-    return page("Last minute z hotelem: ile naprawdę kosztuje hotel | Czarterowe okazje",
-                "Wycieczki last minute, w których hotel kosztuje niewiele więcej niż sam lot czarterowy, i takie, które naprawdę staniały.",
+    return page("Last minute z hotelem: cena całości i samego lotu | Czarterowe okazje",
+                "Wycieczki last minute niewiele droższe niż sam lot czarterowy i takie, które naprawdę staniały.",
                 f"{SITE_URL}/last-minute", body, (LIST_JS if found else "") + APP_JS)
 
 
