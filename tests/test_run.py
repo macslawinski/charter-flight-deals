@@ -1,6 +1,7 @@
 """ingest.run end to end: a normal run, and whatever goes wrong leaves a raw_fetches row."""
 
 import json
+import sys
 from contextlib import nullcontext
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -8,6 +9,8 @@ from unittest.mock import MagicMock
 
 import pytest
 from test_store import conn  # noqa: F401  (fixture)
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 from ingest import run, store
 from ingest.config import load_settings
@@ -111,3 +114,22 @@ def test_check_anex_reports_stale_data_and_old_code(local_db):
     assert "no complete Anex crawl" in stale and "used code old" in old
     fetch(1, "new", {})
     assert problems(local_db, now, "new") == []
+
+
+def test_stale_reports_each_operator_without_a_recent_complete_crawl(local_db):
+    from check_anex import stale
+
+    now = datetime.now(UTC)
+
+    def fetch(operator: str, hours_ago: int, response: dict, error: str | None = None) -> None:
+        raw_id = store.save_raw_fetch(local_db, operator, {}, response, 200, now - timedelta(hours=hours_ago))
+        store.mark_parse_result(local_db, raw_id, error)
+
+    assert len(stale(local_db, now)) == 3  # never ran
+    fetch("itaka", 29, {})
+    fetch("tui", 31, {})
+    fetch("tui", 1, {"truncated": True})  # incomplete: doesn't count as fresh
+    fetch("exim", 31, {})
+    fetch("exim", 1, {}, "unexpected shape")
+    found = stale(local_db, now)
+    assert len(found) == 2 and "TUI" in found[0] and "Exim" in found[1]

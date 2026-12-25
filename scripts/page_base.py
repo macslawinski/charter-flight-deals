@@ -103,7 +103,7 @@ def page(title: str, description: str, canonical: str, body: str, scripts: str =
   </div>
 {body}
   <footer class="foot">
-    <p>Niezależny projekt, niezwiązany z biurami podróży. Ceny pochodzą z ich stron, są za osobę dorosłą w obie strony i mogą się zmienić. Przed zakupem sprawdź aktualną cenę u organizatora.</p>
+    <p>Niezależny projekt, niezwiązany z biurami podróży. Ceny pochodzą z ich stron, są za osobę dorosłą w obie strony i mogą się zmienić. Przed zakupem sprawdź aktualną cenę u organizatora. <a href="/jak-liczymy#prywatnosc">Prywatność</a></p>
   </footer>
 </body>
 </html>

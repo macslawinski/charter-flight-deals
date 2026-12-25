@@ -41,3 +41,5 @@ open it in a 1200x630 viewport and screenshot.
 
 `dev/` holds synthetic preview data and is excluded from deploys (`.vercelignore`).
 Donation link: set `CONFIG.donateUrl` in `public/app.js` (hidden while `null`).
+Contact address: `CONFIG.contactEmail` in the same file; while `null`, the "Zła cena?" link on the cards and the
+contact line in `/jak-liczymy#prywatnosc` stay hidden.

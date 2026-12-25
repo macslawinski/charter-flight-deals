@@ -27,6 +27,8 @@ Operational checklist for Product A (charter flight deals). Rules: `CLAUDE.md`. 
       (the link stays hidden while it is null).
 
 ## Before going public
+- [ ] U: a contact address visitors may see -> C: set `contactEmail` in `web/public/app.js` ("Zła cena?" on every card
+      and the contact line in `/jak-liczymy#prywatnosc` stay hidden while it is null).
 - [ ] U: permission e-mails to Rainbow (r.pl), Itaka, TUI, Exim and Anex (and decide whether to ask about
       hotel facts).
 - [ ] U: domain(s) and analytics; hosting decision (Vercel Hobby vs. Pro/Cloudflare) before any ads.
@@ -50,6 +52,8 @@ Operational checklist for Product A (charter flight deals). Rules: `CLAUDE.md`. 
       picture for posts.
 
 ## Done
+- 2026-12-25: e-mail alert when Itaka, TUI or Exim flights are over 30 h old (job `data-health`, was `anex-health`);
+  privacy section, "Zła cena?" link (hidden until there is a contact address).
 - 2026-12-24: ready for search engines: the domain is one repository variable (`SITE_URL`), canonical link and site name
   on the home page, links to all destination pages, 404 page, no layout jump when the font loads.
 - 2026-12-24: TUI's mandatory bag surcharge counts in the deal rule (table `bag_fees`, migration 032, PR #127).

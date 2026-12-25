@@ -74,7 +74,7 @@ lub 403 (zapisane to, co udało się pobrać).
 | `db/migrations/` | numerowane migracje SQL — zastosowanej migracji się nie edytuje |
 | `scripts/` | `export_deals.py` (baza → `deals.json`), `build_pages.py` (podstrony), `db_local.py`, `json_shape.py` |
 | `web/` | statyczny frontend (Vercel), opis w `web/README.md` |
-| `homeassistant-addon/` | pobieranie Anexa z domu; po zmianie kodu, którego używa Anex, trzeba uruchomić `deploy.ps1` i Rebuild (przypomina o tym job `anex-health`) |
+| `homeassistant-addon/` | pobieranie Anexa z domu; po zmianie kodu, którego używa Anex, trzeba uruchomić `deploy.ps1` i Rebuild (przypomina o tym job `data-health`) |
 | `tests/` | testy parsera, zapisu do bazy i transformacji SQL |
 
 Co dalej: `ROADMAP.md`. Operatorzy i notatki o ich endpointach: `docs/operators-plan.md`.
