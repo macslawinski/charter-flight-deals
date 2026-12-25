@@ -123,13 +123,14 @@ def test_hotel_is_compared_with_the_cheapest_flight_with_a_bag_on_the_same_days(
         (-40.0, "cheaper", "tui"), (700.0, "exactly-100-a-night", "tui")]
     html = extra_pages.render_last_minute(rows, packages, AS_OF).replace("\u00a0", " ")
     assert "mamy 2 wycieczki" in html and "Tańsze niż sam lot: 1." in html
-    assert "lot i hotel w TUI</small><b>1 100 zł</b><small>za osobę" in html  # the price is the big number, not the saving
-    assert "<li>Z hotelem 40 zł taniej</li>" in html and "<li>Hotel za 700 zł</li>" in html
+    assert "lot i hotel w TUI</small><b>1 100 zł</b><small>za osobę przy 2 dorosłych" in html  # the price is the big number, not the saving
+    assert "<li>Z hotelem 40 zł mniej niż sam lot</li>" in html and "<li>Z hotelem 700 zł więcej niż sam lot</li>" in html
+    assert "hotel za" not in html.lower()  # the difference is not a price
     assert "<b>1 140 zł</b> <small>w tym 140 zł za bagaż" in html
 
 
 def test_last_minute_page_without_packages_says_so_and_keeps_the_other_list():
-    for packages, text in ((None, "nie mamy jeszcze cen wycieczek"), ([], "żaden hotel nie kosztuje mniej")):
+    for packages, text in ((None, "nie mamy jeszcze cen wycieczek"), ([], "każda wycieczka jest droższa")):
         html = extra_pages.render_last_minute([row(OUT, "1000")], packages, AS_OF)
         assert text in html and 'id="lm-list"' in html and "/list.js" not in html
 
@@ -145,4 +146,5 @@ def test_written_pages_have_the_sections_app_js_fills():
     pages = extra_pages.written_pages()
     assert 'id="archiwum"' in pages["/archiwum"] and 'id="archive-summary"' in pages["/archiwum"]
     assert 'id="jak-liczymy"' in pages["/jak-liczymy"] and "Częste pytania" in pages["/jak-liczymy"]
+    assert 'id="prywatnosc"' in pages["/jak-liczymy"] and 'id="kontakt" hidden' in pages["/jak-liczymy"]
     assert all("/app.js" in html and html.count("<h1>") == 1 for html in pages.values())

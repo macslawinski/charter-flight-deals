@@ -127,7 +127,7 @@ def render_route(slug: str, rows: list[dict[str, Any]], as_of: date,
     title = f"Loty czarterowe {origin} – {dest} od {zl(cheapest['price'])} | Czarterowe okazje"
     desc = (f"Loty czarterowe bez hotelu z {origin_gen(r0['origin_iata'])}: {dest}"
             f"{f' ({country})' if country else ''}: {plural(len(rows), "termin", "terminy", "terminów")} od {zl(cheapest['price'])} "
-            f"w {', '.join(ops)}. Kalendarz cen, ceny z {day(as_of)}.")
+            f"({', '.join(ops)}). Kalendarz cen, ceny z {day(as_of)}.")
 
     def flight_row(r: dict[str, Any]) -> str:
         op = escape(op_name(r["operator"]))
@@ -162,7 +162,7 @@ def render_route(slug: str, rows: list[dict[str, Any]], as_of: date,
     body = f"""  <main class="route">
 {crumbs}    <p class="kicker">Loty czarterowe z {escape(origin_gen(r0['origin_iata']))}{f' · {escape(country)}' if country else ''}</p>
     <h1>{escape(origin)} – {escape(dest)}</h1>
-    <p class="lede">Na dziś ({day(as_of)}) mamy {plural(len(rows), "termin", "terminy", "terminów")} w obie strony w {escape(', '.join(ops))}.
+    <p class="lede">Dziś ({day(as_of)}) mamy {plural(len(rows), "termin", "terminy", "terminów")} w obie strony ({escape(', '.join(ops))}).
       Najtaniej: <b>{zl(cheapest['price'])}</b> za osobę, wylot {day(cheapest['outbound_date'])},
       {stay(cheapest['stay_days'])} ({escape(op_name(cheapest['operator']))}).
       Najtańszy miesiąc wylotu: {MONTHS[best_month[1] - 1]} {best_month[0]}.</p>
@@ -239,7 +239,7 @@ def render_index(routes: dict[str, list[dict[str, Any]]], as_of: date) -> str:
     body = f"""  <main class="route">
     <p class="kicker">Loty czarterowe bez hotelu</p>
     <h1>Wszystkie trasy</h1>
-    <p class="lede">{plural(len(routes), "trasa", "trasy", "tras")} z cenami z {day(as_of)}. Każda strona pokazuje wszystkie terminy w sprzedaży i kalendarz cen.</p>
+    <p class="lede">{plural(len(routes), "trasa", "trasy", "tras")}, ceny z {day(as_of)}. Na stronie trasy znajdziesz wszystkie terminy w sprzedaży i kalendarz cen.</p>
 {sections}
     <section><h2>Kierunki ze wszystkich lotnisk</h2><ul class="route-index">{dest_links}</ul></section>
   </main>
@@ -253,7 +253,7 @@ def render_404() -> str:
     """Vercel serves /404.html with status 404, also for a route that nobody sells any more."""
     return page("Nie ma takiej strony | Czarterowe okazje", "Tej strony nie ma.", f"{SITE_URL}/", """  <main class="route">
     <h1>Nie ma takiej strony</h1>
-    <p class="lede">Jeśli była to strona trasy, żadne ze sprawdzanych biur nie sprzedaje dziś na niej lotów. Trasy sezonowe zwykle wracają.</p>
+    <p class="lede">Jeśli to była strona trasy, żadne ze sprawdzanych przez nas biur nie sprzedaje dziś na niej lotów. Trasy sezonowe zwykle wracają.</p>
     <p><a href="/trasy/">Wszystkie trasy w sprzedaży</a> · <a href="/">Dzisiejsze okazje</a></p>
   </main>
 """)
@@ -286,8 +286,8 @@ def render_origin_hub(code: str, routes: dict[str, list[dict[str, Any]]], as_of:
     body = f"""  <main class="route">
 {breadcrumbs([("Czarterowe okazje", "/"), (f"Loty z {gen}", f"/loty-z/{origin_slug(code)}")])}    <p class="kicker">Loty czarterowe bez hotelu</p>
     <h1>Loty czarterowe z {escape(gen)}</h1>
-    <p class="lede">Na dziś ({day(as_of)}) z lotniska {escape(name)} latają czartery do
-      {plural(len(items), 'kierunku', 'kierunków', 'kierunków')}. Najtańszy lot kosztuje {zl(best[3]['min'])} za osobę w obie strony.
+    <p class="lede">Dziś ({day(as_of)}) z lotniska {escape(name)} latają czartery w
+      {plural(len(items), 'kierunku', 'kierunkach', 'kierunkach')}. Najtańszy lot kosztuje {zl(best[3]['min'])} za osobę w obie strony.
       Kliknij kierunek, żeby zobaczyć wszystkie terminy i kalendarz cen.</p>
     {_hub_table("Kierunek", items)}
     {_rss_link(f"z {gen}", f"/loty-z/{origin_slug(code)}.xml")}
@@ -309,7 +309,7 @@ def render_dest_hub(dslug: str, routes: dict[str, list[dict[str, Any]]], as_of: 
     body = f"""  <main class="route">
 {breadcrumbs([("Czarterowe okazje", "/"), (f"Loty: {dest}", f"/loty-do/{dslug}")])}    <p class="kicker">Loty czarterowe bez hotelu{f' · {escape(country)}' if country else ''}</p>
     <h1>Loty czarterowe: {escape(dest)}</h1>
-    <p class="lede">Na dziś ({day(as_of)}) czartery w tym kierunku startują z
+    <p class="lede">Dziś ({day(as_of)}) czartery w tym kierunku startują z
       {plural(len(items), 'lotniska', 'lotnisk', 'lotnisk')} w Polsce. Najtaniej: {zl(best[3]['min'])} za osobę w obie strony.</p>
     {_hub_table("Wylot", items)}
     {_rss_link(f"do: {dest}", f"/loty-do/{dslug}.xml")}

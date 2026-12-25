@@ -6,6 +6,7 @@ import { showWatched, watchButton } from "./watch.js";
 
 const CONFIG = {
   donateUrl: null,          // e.g. "https://buycoffee.to/<name>"; the link stays hidden while null
+  contactEmail: null,       // shown to visitors; "Zła cena?" and the contact line stay hidden while null
   // Per operator (deal.operator): display name, booking page, and when its data counts as stale
   // (one missed run plus queue delay: r.pl runs every 8 h, Itaka, TUI and Exim at 00:17 and 16:17 UTC).
   operators: {
@@ -82,8 +83,8 @@ function renderStatus(data) {
     box.append(
       el("h2", {}, "Zbieramy historię cen"),
       el("p", {}, `Ceny sprawdzamy od ${s.first_snapshot_date ? fullDate.format(d(s.first_snapshot_date)) : "niedawna"}. ` +
-        "Okazję można ogłosić dopiero wtedy, gdy mamy z czym porównać dzisiejszą cenę: ceny z co najmniej " +
-        `${data.params.min_history_days ?? 7} poprzednich dni dla co najmniej ${data.params.min_baseline_flights} podobnych lotów.`),
+        "Okazję ogłaszamy dopiero, gdy mamy z czym porównać dzisiejszą cenę: potrzebujemy cen co najmniej " +
+        `${data.params.min_baseline_flights} podobnych lotów z co najmniej ${data.params.min_history_days ?? 7} poprzednich dni.`),
       progressRow("Dni historii", hist, window, `${hist} z ${window}`),
       progressRow("Trasy gotowe do porównania", s.segments_with_baseline ?? 0, s.segments_upcoming || 1,
         `${num.format(s.segments_with_baseline ?? 0)} z ${num.format(s.segments_upcoming ?? 0)}`),
@@ -100,7 +101,7 @@ function renderStatus(data) {
   if (stale) {
     const who = staleOps.length && staleOps.length < ops.length
       ? ` dla ${staleOps.map((o) => o.info.name).join(", ")}` : "";
-    box.append(el("p", {}, `Dane${who} mogą być nieaktualne: ostatnie sprawdzenie cen było dawno. Przed zakupem sprawdź cenę u organizatora.`));
+    box.append(el("p", {}, `Dane${who} mogą być nieaktualne, bo ostatni raz sprawdziliśmy ceny dawno temu. Przed zakupem sprawdź cenę u organizatora.`));
   }
 }
 
@@ -109,7 +110,7 @@ function trackRecord(stats) {
   const s = { n: 0, gone: 0, dearer: 0 };
   for (const x of stats ?? []) if (x.days === 3) for (const k of Object.keys(s)) s[k] += x[k];
   if (s.n < MIN_OUTCOMES) return null;
-  return el("p", {}, `Sprawdzamy się: z ${num.format(s.n)} okazji z ostatnich 60 dni po trzech dniach ${share(s.gone, s.n)} zniknęło z oferty, ` +
+  return el("p", {}, `Jak sprawdziły się okazje z ostatnich 60 dni (${num.format(s.n)})? Po trzech dniach ${share(s.gone, s.n)} zniknęło z oferty, ` +
     `${share(s.dearer, s.n)} zdrożało, a ${share(s.n - s.gone - s.dearer, s.n)} nadal kosztowało tyle samo lub mniej.`);
 }
 
@@ -200,14 +201,14 @@ function historyChart(deal) {
   if (h.length < 2) return null;
   const seen = h.filter((p) => p.price != null).length;
   const plot = el("div", { class: "plot", role: "img",
-    "aria-label": `Wykres ceny tego lotu z ${seen} dni na tle średniej dnia na trasie; szczegóły w tabeli.` });
+    "aria-label": `Wykres ceny tego lotu z ${seen} dni na tle średniej ceny na trasie; szczegóły w tabeli.` });
   plot._deal = { ...deal, history: h };
   chartResize.observe(plot);
   const swatch = (cls) => el("span", { class: `sw ${cls}`, "aria-hidden": "true" });
   return el("figure", { class: "history" },
     el("figcaption", {},
       el("span", {}, swatch("flight"), "ten lot"),
-      el("span", {}, swatch("seg"), "średnia dnia wszystkich lotów na tej trasie w tym miesiącu")),
+      el("span", {}, swatch("seg"), "średnia wszystkich lotów na tej trasie z wylotem w tym samym miesiącu")),
     plot,
     el("table", { class: "sr-only" },
       el("caption", {}, "Ceny dzienne"),
@@ -215,7 +216,7 @@ function historyChart(deal) {
       el("tbody", {}, h.map((p) => el("tr", {},
         el("td", {}, fullDate.format(d(p.date))),
         el("td", {}, p.price == null ? "brak oferty" : money(p.price)),
-        el("td", {}, `${money(p.segment_avg)} (${p.segment_flights} lotów)`))))));
+        el("td", {}, `${money(p.segment_avg)} (${plural(p.segment_flights, "lot", "loty", "lotów")})`))))));
 }
 
 function drawHistory(plot, W) {
@@ -275,7 +276,7 @@ function drawHistory(plot, W) {
     tip.replaceChildren(
       el("b", {}, p === last ? "Dziś" : fullDate.format(d(p.date))),
       el("span", {}, `Ten lot: ${p.price == null ? "brak oferty" : money(p.price)}`),
-      el("span", {}, `Średnia trasy: ${money(p.segment_avg)} (${p.segment_flights} lotów)`));
+      el("span", {}, `Średnia trasy: ${money(p.segment_avg)} (${plural(p.segment_flights, "lot", "loty", "lotów")})`));
     tip.hidden = false;
     const tw = tip.offsetWidth;
     tip.style.left = `${Math.max(0, Math.min(W - tw, cx + 12 + tw > W ? cx - 12 - tw : cx + 12))}px`;
@@ -295,8 +296,8 @@ function market(deal, params) {
   const checked = m.checked_at ? `Sprawdzono ${dayMonth.format(new Date(m.checked_at))}.` : "";
   if (m.price == null) {
     return el("p", { class: "market" },
-      `Linie regularne: w danych Aviasales brak lotów bez przesiadek w tym miesiącu ` +
-      `przy podobnej długości pobytu (±${days(tol)}). ${checked}`);
+      `Linie regularne: w danych Aviasales nie ma w tym miesiącu lotów bez przesiadek ` +
+      `na podobną liczbę dni (±${days(tol)}). ${checked}`);
   }
   const when = m.same_dates ? "te same daty"
     : `${dayMonth.format(d(m.outbound_date))} – ${dayMonth.format(d(m.return_date))}`;
@@ -353,7 +354,7 @@ function usual(deal) {
 
 function lowestEver(deal) {
   if (deal.lowest_before == null || deal.current_price >= deal.lowest_before) return null;
-  return el("span", { class: "badge low" }, `najtaniej, odkąd śledzimy ten lot (${fullDate.format(d(deal.tracked_since))})`);
+  return el("span", { class: "badge low" }, `najtaniej od ${fullDate.format(d(deal.tracked_since))}, odkąd śledzimy ten lot`);
 }
 
 // What happened to earlier deals of this operator three days after we first showed them.
@@ -418,7 +419,8 @@ function stripParts(deal, data) {
         direct ? `Ten lot na ${op.name}` : `Szukaj na ${op.name}`) : null,
       deal.route_slug ? watchButton({ slug: deal.route_slug, name: `${deal.origin_name} – ${deal.dest_name}`,
         out: deal.outbound_date, ret: deal.return_date, op: deal.operator, price: deal.current_price }) : null,
-      shareButton(deal))];
+      shareButton(deal),
+      reportLink(deal))];
 }
 
 // One card per route: its best deal in full, the other dates folded into one line each. A folded
@@ -465,6 +467,15 @@ function shareButton(deal) {
     } catch { /* user closed the share sheet */ }
   });
   return b;
+}
+
+// A ready e-mail that says which price is meant. Hidden until there is an address (CONFIG.contactEmail).
+function reportLink(deal) {
+  if (!CONFIG.contactEmail) return null;
+  const subject = `Zła cena: ${deal.origin_name} – ${deal.dest_name}, ${dates(deal)}`;
+  const body = `Na stronie: ${money(deal.current_price)} (${operatorInfo(deal.operator).name}, ${fullDate.format(d(deal.as_of))})\n` +
+    `${location.origin}${location.pathname}#${cardId(deal)}\n\nU organizatora widzę: `;
+  return el("a", { class: "link-btn share", href: `mailto:${CONFIG.contactEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}` }, "Zła cena?");
 }
 
 const SORTS = {
@@ -699,7 +710,7 @@ function renderArchive(data) {
   $("#archive-summary").replaceChildren(el("p", {},
     `Z ostatnich ${data.archive.days} dni: ${plural(rows.length, "okazja", "okazje", "okazji")}, które już się skończyły, ` +
     `średnio ${pct.format(avg)}% poniżej zwykłej ceny. Już odleciało: ${flown}. Zniknęło z oferty (wyprzedane lub wycofane): ` +
-    `${gone}. Nadal w sprzedaży: ${onSale.length}` + (onSale.length ? `, z czego drożej niż w okazji: ${pricier}.` : ".") +
+    `${gone}. Nadal w sprzedaży: ${onSale.length}` + (onSale.length ? `, w tym drożej niż podczas okazji: ${pricier}.` : ".") +
     " Archiwum liczymy według obecnej reguły, także dla okazji ogłoszonych przed jej zmianą."));
   const tr = (a) => el("tr", {},
     el("td", {}, `${a.origin_name} – ${a.dest_name}`, el("small", {}, operatorInfo(a.operator).name)),
@@ -733,13 +744,13 @@ function renderExample(data) {
   const month = new Intl.DateTimeFormat("pl-PL", { month: "long", year: "numeric" }).format(d(x.outbound_date));
   const ok = () => el("span", { class: "ok", "aria-label": "spełnione" }, "✓");
   const steps = [
-    `Lot ${x.origin_name} – ${x.dest_name} w ${operatorInfo(x.operator).name}, ${fullDate.format(d(x.outbound_date))}` +
-      `${x.stay_days != null ? `, ${days(x.stay_days)}` : ""}. Porównujemy go z lotami tego samego biura na tej trasie z wylotem w miesiącu: ${month}.`,
+    `Lot ${x.origin_name} – ${x.dest_name} (${operatorInfo(x.operator).name}), ${fullDate.format(d(x.outbound_date))}` +
+      `${x.stay_days != null ? `, ${days(x.stay_days)}` : ""}. Porównujemy go z lotami tego samego biura na tej samej trasie i z tego samego miesiąca wylotu (${month}).`,
     bagNote(x),
     `Z dni ${fullDate.format(d(x.window_start))} – ${fullDate.format(d(x.window_end))} mamy ${plural(x.baseline_obs, "odczyt", "odczyty", "odczytów")} cen ` +
       `takich lotów (${plural(x.baseline_flights, "lot", "loty", "lotów")}). Najpierw liczymy średnią każdego lotu, potem ${stat.acc} z tych średnich: ${money(x.baseline_used)}.`,
     `Próg okazji: ${factor} × ${money(x.baseline_used)} = ${money(x.threshold_price)}.`,
-    [`Cena dziś: ${money(x.current_price)}, czyli nie więcej niż próg `, ok(), ` (${pct.format(x.discount_pct)}% poniżej).`],
+    [`Cena dziś: ${money(x.current_price)}, czyli nie więcej niż próg `, ok(), ` (${pct.format(x.discount_pct)}% poniżej ${stat.gen}).`],
     x.own_avg == null ? null : [`Ten sam lot kosztował w tym czasie średnio ${money(x.own_avg)}; dziś jest tańszy o ` +
       `${pct.format(x.own_drop_pct)}%, czyli też co najmniej ${thr}% `, ok(), "."],
   ];
@@ -753,8 +764,16 @@ function setupDonate() {
   $("#donate").hidden = false;
 }
 
+function setupContact() {
+  if (!CONFIG.contactEmail || !$("#kontakt")) return;
+  $("#contact-link").href = `mailto:${CONFIG.contactEmail}`;
+  $("#contact-link").textContent = CONFIG.contactEmail;
+  $("#kontakt").hidden = false;
+}
+
 async function main() {
   setupDonate();
+  setupContact();
   if ($("#watched")) showWatched($("#watched"));
   try {
     const data = await load();
@@ -779,7 +798,7 @@ async function main() {
     box.classList.add("error");
     box.replaceChildren(
       el("h2", {}, "Nie udało się wczytać okazji"),
-      el("p", {}, "Odśwież stronę za chwilę. Jeśli problem się powtarza, dane mogą być właśnie aktualizowane."),
+      el("p", {}, "Odśwież stronę za chwilę. Być może właśnie aktualizujemy dane."),
       el("p", { class: "meta" }, String(err.message || err)));
   }
 }

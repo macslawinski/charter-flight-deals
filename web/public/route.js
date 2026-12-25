@@ -1,7 +1,7 @@
 // Route page price calendar (pages from scripts/build_pages.py). Data: #route-data JSON
 // {as_of, ops, flights: [[outbound, return, operator, price, is_deal, url], ...]}. textContent only.
 
-import { d, dayMonth as shortFmt, days, el, money, zl } from "./lib.js";
+import { d, dayMonth as shortFmt, days, el, money, plural, zl } from "./lib.js";
 import { watchButton } from "./watch.js";
 
 const monthFmt = new Intl.DateTimeFormat("pl-PL", { month: "long", year: "numeric" });
@@ -59,7 +59,7 @@ function main() {
       if (!list) { cells.push(el("span", { class: "cal-day none" }, el("span", { class: "n" }, String(day)))); continue; }
       const min = list[0].price;
       const b = el("button", { type: "button", class: `cal-day ${level(min)}${list.some((f) => f.deal) ? " deal" : ""}`,
-        "aria-label": `${dayFmt.format(d(key))}: od ${money(min)}, ${list.length} lotów` },
+        "aria-label": `${dayFmt.format(d(key))}: od ${money(min)}, ${plural(list.length, "lot", "loty", "lotów")}` },
         el("span", { class: "n" }, String(day)), el("span", { class: "p" }, zl.format(min)));
       b.addEventListener("click", () => {
         root.querySelectorAll(".cal-day.sel").forEach((x) => x.classList.remove("sel"));
@@ -81,8 +81,8 @@ function main() {
         ["pn", "wt", "śr", "cz", "pt", "sb", "nd"].map((w) => el("span", { class: "cal-wd", "aria-hidden": "true" }, w)),
         cells),
       el("p", { class: "cal-legend" },
-        el("span", { class: "sw cheap" }), "najtańsza trzecia część dni ",
-        el("span", { class: "sw high" }), "najdroższa ",
+        el("span", { class: "sw cheap" }), "najtańsza 1/3 dni ",
+        el("span", { class: "sw high" }), "najdroższa 1/3 dni ",
         el("span", { class: "sw deal" }), "jest okazja"),
       detail);
     detail.replaceChildren();

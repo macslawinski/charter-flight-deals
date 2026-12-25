@@ -21,7 +21,18 @@ from extra_pages import (
     total,
 )
 from leave_days import holidays, leave_days
-from page_base import SITE_URL, breadcrumbs, day, op_name, origin_gen, page, plural, short_link, zl
+from page_base import (
+    SITE_URL,
+    breadcrumbs,
+    day,
+    op_name,
+    origin_gen,
+    page,
+    plural,
+    short_link,
+    stay,
+    zl,
+)
 
 from ingest.baggage import bag_fee
 
@@ -111,7 +122,7 @@ def render_budget(rows: list[dict[str, Any]], as_of: date) -> str:
     body = f"""  <main class="route">
 {breadcrumbs([("Czarterowe okazje", "/"), (title, path)])}    <h1>{title}</h1>
     <p class="lede">{lede}</p>
-{NOTE}{block}    <p>Szukasz krótszego urlopu? Zobacz <a href="/dlugie-weekendy">loty na długie weekendy</a>.</p>
+{NOTE}{block}    <p>Masz mało urlopu? Zobacz <a href="/dlugie-weekendy">loty na długie weekendy</a>.</p>
   </main>
 """
     return page("Gdzie polecieć za 1000, 1500 albo 2000 zł? Loty czarterowe z Polski | Czarterowe okazje",
@@ -149,9 +160,9 @@ def render_break(slug: str, name: str, off: list[date], rows: list[dict[str, Any
     body = f"""  <main class="route">
 {breadcrumbs([("Czarterowe okazje", "/"), ("Długie weekendy", "/dlugie-weekendy"), (name, path)])}    <p class="kicker">Loty czarterowe bez hotelu</p>
     <h1>{escape(name)}: dokąd polecieć</h1>
-    <p class="lede">Dzień wolny wypada {_when(off)}. Lecąc wtedy, zużyjesz mniej urlopu.
+    <p class="lede">{'Dni wolne wypadają' if len(off) > 1 else 'Dzień wolny wypada'} {_when(off)}. Jeśli wtedy polecisz, zużyjesz mniej urlopu.
       Najtańszy wyjazd: {escape(origin_name(best['origin_iata']))} – {escape(best['dest_name'])}, {dates(best)}, za <b>{zl(total(best))}</b>.
-      Najmniej urlopu: <b>{leave_text(leave(least))}</b> ({escape(origin_name(least['origin_iata']))} – {escape(least['dest_name'])}, {zl(total(least))}).</p>
+      Najmniej urlopu: <b>{stay(leave(least))}</b> ({escape(origin_name(least['origin_iata']))} – {escape(least['dest_name'])}, {zl(total(least))}).</p>
 {NOTE}{_block(rows, off, months=False)}  </main>
 """
     return page(f"{name}: loty czarterowe od {zl(total(best))} | Czarterowe okazje",
@@ -171,7 +182,7 @@ def render_breaks(found: list[tuple[str, str, list[date], list[dict[str, Any]]]]
     body = f"""  <main class="route">
 {breadcrumbs([("Czarterowe okazje", "/"), ("Długie weekendy", "/dlugie-weekendy")])}    <p class="kicker">Loty czarterowe bez hotelu</p>
     <h1>Długie weekendy: więcej wyjazdu, mniej urlopu</h1>
-    <p class="lede">{"Loty, które obejmują dzień ustawowo wolny od pracy. Pokazujemy tylko te święta, które wypadają w dzień roboczy i na które są już loty w sprzedaży."
+    <p class="lede">{"Wyjazdy, w których wypada dzień ustawowo wolny od pracy. Pokazujemy tylko święta od poniedziałku do piątku, na które są już loty w sprzedaży."
                      if items else "Na najbliższe święta nie ma jeszcze lotów w sprzedaży."}</p>
     <ul class="offers">{items}</ul>
   </main>
