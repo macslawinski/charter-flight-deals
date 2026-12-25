@@ -6,13 +6,13 @@
       <div><dt>Mediana z 30 poprzednich dni</dt>
       <dd>Bierzemy ceny z dni przed dzisiejszym, więc dzisiejsza obniżka nie zaniża porównania. Najpierw liczymy średnią cenę każdego lotu, potem medianę z tych średnich: połowa lotów była tańsza, połowa droższa. Kilka bardzo drogich lotów nie zawyża jej tak jak zwykłej średniej. Każdy lot liczy się raz, niezależnie od tego, ile razy go widzieliśmy.</dd></div>
       <div><dt>Ten sam lot też musi stanieć</dt>
-      <dd>Lot, który zawsze kosztował tyle samo, nie jest okazją tylko dlatego, że inne loty w tym miesiącu są droższe (np. wylot w Wigilię wobec wyjazdów na Sylwestra). Dlatego cena dziś musi być też co najmniej 15% niższa niż średnia cena tego samego lotu z poprzednich 30 dni.</dd></div>
+      <dd>Lot, który zawsze kosztował tyle samo, nie jest okazją tylko dlatego, że inne loty w tym miesiącu są droższe (np. wylot w Wigilię kosztuje mniej niż wyjazd na Sylwestra). Dlatego cena dziś musi być też co najmniej 15% niższa niż średnia cena tego samego lotu z poprzednich 30 dni.</dd></div>
       <div><dt>Co najmniej 5 lotów</dt>
       <dd>Jeśli podobnych lotów jest mniej, nie ma z czym porównać, więc nie ogłaszamy okazji.</dd></div>
       <div><dt>Sensowna długość pobytu</dt>
       <dd id="zones-text">Pomijamy wyjazdy zbyt krótkie jak na odległość, np. 3 dni na Teneryfie.</dd></div>
       <div><dt>Dla porównania: linie regularne</dt>
-      <dd>Przy okazji pokazujemy najtańszy lot linii regularnej bez przesiadek na tej samej trasie, w tym samym miesiącu, przy podobnej długości pobytu. Ceny pochodzą z danych Aviasales (znalezione przez użytkowników w ostatnich dniach) i nie obejmują bagażu rejestrowanego. To tylko kontekst: nie wpływa na to, czy lot uznajemy za okazję.</dd></div>
+      <dd>Obok okazji pokazujemy najtańszy lot linii regularnej bez przesiadek na tej samej trasie, w tym samym miesiącu i na podobną liczbę dni. Ceny pochodzą z danych Aviasales (znaleźli je użytkownicy w ostatnich dniach) i nie obejmują bagażu rejestrowanego. To tylko dodatkowa informacja: nie wpływa na to, czy lot uznajemy za okazję.</dd></div>
     </dl>
 
     <div class="example" id="example" hidden>
@@ -25,7 +25,7 @@
       <div><dt>Dlaczego u organizatora cena jest inna?</dt>
       <dd>Ceny sprawdzamy kilka razy dziennie, a biura zmieniają je częściej. Podajemy cenę za jedną osobę dorosłą, w obie strony. Przy dzieciach lub kilku osobach cena za osobę może być inna. Zawsze sprawdź cenę przed zakupem.</dd></div>
       <div><dt>Czy bagaż jest w cenie?</dt>
-      <dd>W r.pl, Itace, Exim Tours i Anex Tour bagaż rejestrowany jest w cenie biletu (zwykle 20 kg). TUI podaje cenę tylko z bagażem podręcznym i dolicza rejestrowany w następnym kroku rezerwacji: 140 zł, a na dalekich trasach 430 zł za osobę w obie strony. Sprawdziliśmy to 23 grudnia 2026. Piszemy o tym na każdej karcie. Rabat w TUI i porównanie tego samego lotu w różnych biurach liczymy z bagażem (rabat od 24 grudnia 2026, starsze okazje w archiwum są bez niego).</dd></div>
+      <dd>W r.pl, Itace, Exim Tours i Anex Tour bagaż rejestrowany jest w cenie biletu (zwykle 20 kg). TUI podaje cenę tylko z bagażem podręcznym i dolicza rejestrowany w następnym kroku rezerwacji: 140 zł, a na dalekich trasach 430 zł za osobę w obie strony. Sprawdziliśmy to 23 grudnia 2026. Piszemy o tym na każdej karcie. Rabat w TUI i porównanie tego samego lotu w różnych biurach liczymy z bagażem. Rabat liczymy tak od 24 grudnia 2026, więc starsze okazje w archiwum są liczone bez bagażu.</dd></div>
       <div><dt>Jak liczycie dni urlopu?</dt>
       <dd>To dni od poniedziałku do piątku od wylotu do powrotu, bez świąt. Liczymy też dzień wylotu i dzień powrotu, bo nie znamy godzin lotów. Jeśli lecisz wieczorem albo wracasz rano, możesz potrzebować mniej.</dd></div>
       <div><dt>Czy pamiętacie moje filtry?</dt>
@@ -45,9 +45,9 @@
       <div><dt>Co zapisujemy na Twoim urządzeniu?</dt>
       <dd>Tylko wybrane filtry i listę obserwowanych lotów. Trzyma je Twoja przeglądarka i znikną, gdy wyczyścisz dane strony. Filtry są też w adresie strony, więc serwer widzi je, gdy otwierasz taki link. Nie używamy plików cookie i nie ma tu kont.</dd></div>
       <div><dt>Czy liczycie odwiedziny?</dt>
-      <dd>Tak, przez Vercel Web Analytics, bez plików cookie. Widzimy zbiorcze liczby: które strony są otwierane, skąd ktoś na nie trafił, z jakiego kraju i na jakim urządzeniu. Według Vercela dane te nie są powiązane z osobą ani adresem IP, a identyfikator wizyty znika po 24 godzinach.</dd></div>
+      <dd>Tak, przez Vercel Web Analytics, bez plików cookie. Widzimy zbiorcze liczby: które strony są otwierane, skąd ktoś na nie trafił, z jakiego kraju i na jakim urządzeniu. Według Vercela te dane nie są powiązane z osobą ani adresem IP, a identyfikator wizyty znika po 24 godzinach.</dd></div>
       <div><dt>Kto jeszcze widzi, że tu jesteś?</dt>
-      <dd>Stronę wysyła do przeglądarki Vercel, a krój pisma Bunny Fonts, więc obie firmy dostają Twój adres IP, jak przy każdej stronie w internecie. Po kliknięciu w ofertę przechodzisz do biura podróży i obowiązują jego zasady.</dd></div>
+      <dd>Strona działa na serwerach firmy Vercel, a czcionka pochodzi z Bunny Fonts, więc obie firmy widzą Twój adres IP. Gdy klikniesz ofertę, przechodzisz do biura podróży i obowiązują jego zasady.</dd></div>
       <div id="kontakt" hidden><dt>Jak się z nami skontaktować?</dt>
       <dd>Napisz na <a id="contact-link" href="#"></a>, na przykład gdy widzisz złą cenę. Twojego adresu użyjemy tylko do odpowiedzi.</dd></div>
     </dl>

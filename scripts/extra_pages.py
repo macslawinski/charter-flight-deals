@@ -208,8 +208,9 @@ def render_last_minute(rows: list[dict[str, Any]], packages: list[dict[str, Any]
         summary = f"Dziś każda wycieczka jest droższa od samego lotu o ponad {zl(MAX_PER_NIGHT)} za noc."
     else:
         cheaper = sum(x[0] < 0 for x in found)
-        summary = (f"Dziś ({day(as_of)}) mamy {plural(len(found), 'wycieczkę', 'wycieczki', 'wycieczek')} w cenie wyższej "
-                   f"najwyżej o {zl(MAX_PER_NIGHT)} za noc od samego lotu w tych samych dniach. Duża cena przy każdej to całość: lot i hotel."
+        summary = (f"Dziś ({day(as_of)}) mamy {plural(len(found), 'wycieczkę', 'wycieczki', 'wycieczek')}, "
+                   f"{'która kosztuje' if len(found) == 1 else 'które kosztują'} najwyżej o {zl(MAX_PER_NIGHT)} za noc więcej niż sam lot "
+                   "w tych samych dniach. Duża cena na karcie to całość: lot i hotel."
                    + (f" <b>Tańsze niż sam lot: {cheaper}.</b>" if cheaper else ""))
     flights = [r for _, _, r in found]
     block = list_block(origin_select(flights) + country_select(flights),
@@ -352,7 +353,7 @@ def _curve(points: list[dict[str, Any]]) -> str:
                      for op in lines)
     return f"""    <section>
       <h2>Kiedy cena zaczyna spadać</h2>
-      <p>Cena 28 dni przed wylotem to 100%. Linia pokazuje lot ze środka stawki: połowa lotów była tańsza, połowa droższa.
+      <p>Cena 28 dni przed wylotem to 100%. Linia pokazuje medianę: połowa lotów była tańsza, połowa droższa.
         Liczymy tylko loty, które danego dnia były jeszcze w sprzedaży.</p>
       <figure class="wait-chart"><figcaption>{legend}</figcaption>
         <div class="plot"><svg width="100%" height="{height + 22}" role="img" aria-label="Wykres ceny w ostatnich 28 dniach przed wylotem; liczby w tabeli poniżej">{grid}{days}{drawn}{hits}</svg></div></figure>
@@ -388,14 +389,14 @@ def render_wait(outcomes: list[dict[str, Any]], curve: list[dict[str, Any]], as_
     span = (f"Odloty od {day(min(o['first_day'] for o in outcomes))} do {day(max(o['last_day'] for o in outcomes))}. " if outcomes else "")
     body = f"""  <main class="route">
 {breadcrumbs([("Czarterowe okazje", "/"), (title, path)])}    <h1>{title}</h1>
-    <p class="lede">Śledzimy ceny lotów aż do dnia wylotu. Tu widać, co stało się z lotami, które już odleciały: ile z nich
-      w ostatnich dniach staniało, a ile zniknęło, zanim ktoś zdążył kupić taniej.</p>
+    <p class="lede">Śledzimy ceny lotów aż do dnia wylotu. Tu widać, co stało się z cenami lotów, które już odleciały: ile z nich
+      staniało w ostatnich dniach, a ile zniknęło z oferty.</p>
 {content}    <section>
       <h2>Jak to czytać</h2>
       <ul class="notes">
         <li>To opis tego, co było, a nie prognoza. {span}Święta, ferie i lato mogą wyglądać inaczej.</li>
         <li>„Zniknął” znaczy, że w ostatnich trzech dniach przed wylotem nie było go już w ofercie: bilety się skończyły albo biuro je wycofało.</li>
-        <li>Jeśli musisz lecieć w konkretnym terminie, liczy się dla Ciebie to, ile lotów zniknęło. Jeśli możesz zmienić termin albo kierunek, liczy się to, ile staniało.</li>
+        <li>Jeśli musisz lecieć w konkretnym terminie, patrz na to, ile lotów zniknęło. Jeśli możesz zmienić termin albo kierunek, patrz na to, ile staniało.</li>
         <li>Pomijamy dni, w których nie udało nam się sprawdzić cen, żeby brak danych nie udawał braku miejsc.</li>
       </ul>
     </section>
@@ -403,7 +404,7 @@ def render_wait(outcomes: list[dict[str, Any]], curve: list[dict[str, Any]], as_
 """
     return page(f"{title} Ceny czarterów przed wylotem | Czarterowe okazje",
                 "Co dzieje się z cenami lotów czarterowych w ostatnich tygodniach przed wylotem: ile lotów tanieje, a ile znika. "
-                f"Dane własne, stan na {day(as_of)}.", f"{SITE_URL}{path}", body)
+                f"Nasze dane, stan na {day(as_of)}.", f"{SITE_URL}{path}", body)
 
 
 # ---------- the day's best deals, with a picture to share ----------
