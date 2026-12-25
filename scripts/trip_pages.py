@@ -21,7 +21,18 @@ from extra_pages import (
     total,
 )
 from leave_days import holidays, leave_days
-from page_base import SITE_URL, breadcrumbs, day, op_name, origin_gen, page, plural, short_link, stay, zl
+from page_base import (
+    SITE_URL,
+    breadcrumbs,
+    day,
+    op_name,
+    origin_gen,
+    page,
+    plural,
+    short_link,
+    stay,
+    zl,
+)
 
 from ingest.baggage import bag_fee
 
