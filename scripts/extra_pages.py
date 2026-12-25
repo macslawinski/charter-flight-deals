@@ -187,15 +187,15 @@ def hotel_extras(rows: list[dict[str, Any]], packages: list[dict[str, Any]],
 
 def _hotel_item(rank: int, extra: float, p: dict[str, Any], r: dict[str, Any]) -> str:
     nights = plural(p["nights"], "noc", "noce", "nocy")
-    label = "taniej niż sam lot o" if extra < 0 else "hotel za"
+    hotel = f"Z hotelem {zl(-extra)} taniej" if extra < 0 else f"Hotel za {zl(extra)}"
     return (f'<li class="offer" data-z="{r["origin_iata"]}" data-kraj="{escape(r["dest_country"] or "")}" data-rank="{rank}" '
             f'data-d="{r["outbound_date"].isoformat()}" data-cena="{p["price"]:.0f}"{" hidden" if rank >= SHOWN_HOTELS else ""}>'
             f'<div><h3><a href="{escape(p["url"])}" rel="noopener" target="_blank">{escape(p["name"])}</a>, {escape(p["place"])}</h3>'
             f'<p class="when">Wylot z: {escape(origin_name(r["origin_iata"]))}, {short(r["outbound_date"])} – {short(r["return_date"])} '
             f'{r["return_date"].year}, {nights}, {escape(p["board"])}</p>'
-            f'<ul class="fares"><li class=best>Lot i hotel w TUI <b>{zl(p["price"])}</b></li>'
-            f'<li>Najtańszy sam lot: {escape(op_name(r["operator"]))} <b>{zl(total(r))}</b>{_bag_note(r)}</li></ul></div>'
-            f'<p class="gap"><small>{label}</small><b>{zl(abs(extra))}</b><small>za osobę, {nights}</small></p></li>')
+            f'<ul class="fares"><li>Najtańszy sam lot: {escape(op_name(r["operator"]))} <b>{zl(total(r))}</b>{_bag_note(r)}</li>'
+            f'<li>{hotel}</li></ul></div>'
+            f'<p class="gap"><small>lot i hotel w TUI</small><b>{zl(p["price"])}</b><small>za osobę</small></p></li>')
 
 
 def render_last_minute(rows: list[dict[str, Any]], packages: list[dict[str, Any]] | None, as_of: date) -> str:

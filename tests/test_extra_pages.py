@@ -123,7 +123,8 @@ def test_hotel_is_compared_with_the_cheapest_flight_with_a_bag_on_the_same_days(
         (-40.0, "cheaper", "tui"), (700.0, "exactly-100-a-night", "tui")]
     html = extra_pages.render_last_minute(rows, packages, AS_OF).replace("\u00a0", " ")
     assert "mamy 2 wycieczki" in html and "Tańsze niż sam lot: 1." in html
-    assert "taniej niż sam lot o</small><b>40 zł" in html and "hotel za</small><b>700 zł" in html
+    assert "lot i hotel w TUI</small><b>1 100 zł</b><small>za osobę" in html  # the price is the big number, not the saving
+    assert "<li>Z hotelem 40 zł taniej</li>" in html and "<li>Hotel za 700 zł</li>" in html
     assert "<b>1 140 zł</b> <small>w tym 140 zł za bagaż" in html
 
 
