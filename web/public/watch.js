@@ -47,7 +47,7 @@ function change(item, data) {
   const prices = data.flights
     .filter(([out, ret, op]) => !item.out || (out === item.out && ret === item.ret && op === item.op))
     .map((f) => f[3]);
-  if (!prices.length) return "Dziś nie ma go w sprzedaży.";
+  if (!prices.length) return "Nie ma go w dzisiejszych cenach.";
   const now = Math.min(...prices), diff = now - item.price, since = dayMonth.format(d(item.since));
   const bag = item.op && data.bag?.[item.op];
   return [el("b", {}, `${item.out ? "" : "od "}${money(now)}`), bag ? ` + ${money(bag)} za bagaż` : "", ", ",

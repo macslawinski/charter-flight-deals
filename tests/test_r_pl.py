@@ -175,3 +175,33 @@ def test_offer_url_preselects_outbound_and_return(bundle):
                            "?data=2026-11-14&idWylot=288617_433600&idPrzylot=288617_433624")
     del bundle["destinations"]  # no slug -> no link, parse still works
     assert all(o.offer_url is None for o in r_pl.parse(bundle, T0))
+
+
+@pytest.mark.parametrize(("bad", "kept", "asked"), [
+    ({"HRG"}, ["AYT", "SSH", "RMF"], 5),            # one odd destination: skipped
+    ({"HRG", "SSH", "RMF"}, ["AYT"], 4),            # three: the site changed, stop asking
+])
+def test_odd_response_skips_only_its_destination(bundle, bad, kept, asked):
+    iatas = ["AYT", "HRG", "SSH", "RMF", "TFS"]
+    source = SourceConfig(
+        name="r_pl", operator="r_pl", enabled=True, method="GET", url="https://example.test",
+        payload={"birth_dates": ["1990-01-01", "1990-01-01"]},
+    )
+
+    class OddClient(FakeClient):
+        def fetch(self, source, payload=None, *, path="", params=None):
+            if path == r_pl.PATH_DESTINATIONS:
+                return httpx.Response(200, json={"Destynacje": [{"Klucz": i} for i in iatas]})
+            dest = dict(params or []).get("iataDokad")
+            if path == r_pl.PATH_OUTBOUND and dest != "AYT":
+                self.calls.append((path, params or []))
+                return httpx.Response(200, text="<html>") if dest in bad else httpx.Response(200, json=[])
+            return super().fetch(source, payload, path=path, params=params)
+
+    client = OddClient(bundle)
+    crawled = r_pl.crawl(client, source, date(2026, 11, 4))
+    outbound = [c for c in client.calls if c[0] == r_pl.PATH_OUTBOUND]
+    assert len(outbound) == asked
+    assert crawled["truncated"] is True and "HRG: JSONDecodeError" in crawled["fetch_error"]
+    assert [i for i in crawled["outbound"] if i != "TFS"] == list(crawled["inbound"])[:len(kept)] == kept
+    assert len(r_pl.parse(crawled, T0)) == 6

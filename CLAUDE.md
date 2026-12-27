@@ -103,7 +103,9 @@ tests/             # unit tests (parser) + SQL tests on synthetic data
   `operator|origin_iata|dest_iata|outbound_date|return_date[|flight_no]`.
   `stay_days = return_date - outbound_date`; one-way flights have `return_date = NULL`.
 - `price_snapshots` — one row per flight per day (`snapshot_date` in Europe/Warsaw), upserted on each
-  run: `price_last`, `price_min`, `seats_left`, `n_obs`, first/last observation timestamps.
+  run: `price_last`, `price_min`, `n_obs`, first/last observation timestamps (`seats_left` is always null: no
+  operator gives it). The site shows the newest day with at least half of the previous day's rows
+  (`_STATUS` in `export_deals.py`), so a day without r.pl yet is not shown.
   Prices are **per person, in PLN**. Rows older than 35 days may be folded: `compact_old_prices(as_of)`
   (migration 031) keeps only the first day of a run of equal prices, with `last_observed_at` = last day seen
   and `n_obs` summed, so a missing old day is not a gap in sales. Run by hand about once a month (free plan:
@@ -178,7 +180,8 @@ Cold start is expected: the first deals appear only after enough history accumul
 - After merging a change to code Anex runs on (`ingest/run.py`, `http_client.py`, `store.py`, `config.py`,
   `models.py`, `sources/_common.py`, `sources/anex.py`; also `last_minute.py`, `sources/_packages.py`,
   `sources/anex_lm.py`, which `data-health` does not watch): `homeassistant-addon/deploy.ps1` + Rebuild in HA. The
-  `data-health` job in `ingest.yml` fails until then (also when flights of Anex, Itaka, TUI or Exim are over 30 h old).
+  `data-health` job in `ingest.yml` fails until then (also when flights of Anex, Itaka, TUI or Exim are over 30 h old, or the
+  database is over 400 MB).
 - Secrets: the git pre-commit hook `.githooks/` checks what is staged. It works only after
   `git config core.hooksPath .githooks` (once per clone). Never commit with `--no-verify`.
 - Ingestion supports `--dry-run` and `--from-file sample.json` for testing without the network/DB.

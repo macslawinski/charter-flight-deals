@@ -316,7 +316,7 @@ function market(deal, params) {
 
 // Same physical flight at other operators (same route, dates and flight number), cheapest fare each.
 // Prices are compared with a checked bag: TUI adds it to the listed price (ingest/baggage.py).
-const withBag = (x) => x.price + (x.bag_fee ?? 0);
+const withBag = (x) => (x.current_price ?? x.price) + (x.bag_fee ?? 0);
 
 function also(deal) {
   const others = deal.also ?? [];
@@ -327,7 +327,7 @@ function also(deal) {
     const name = href ? el("a", { href, rel: "noopener", target: "_blank" }, info.name) : info.name;
     return [name, ` ${money(withBag(o))}${o.is_deal ? " (też okazja)" : ""}`];
   };
-  const own = withBag({ price: deal.current_price, bag_fee: deal.bag_fee });
+  const own = withBag(deal);
   const best = withBag(others[0]) < own ? others[0] : null;  // sorted by the same total in the export
   const rest = best ? others.slice(1) : others;
   return el("p", { class: "also" },
@@ -479,8 +479,8 @@ function reportLink(deal) {
 }
 
 const SORTS = {
-  discount: (a, b) => b.discount_pct - a.discount_pct || a.current_price - b.current_price,
-  price: (a, b) => a.current_price - b.current_price,
+  discount: (a, b) => b.discount_pct - a.discount_pct || withBag(a) - withBag(b),
+  price: (a, b) => withBag(a) - withBag(b),
   date: (a, b) => a.outbound_date.localeCompare(b.outbound_date),
   newest: (a, b) => (b.deal_since ?? b.as_of).localeCompare(a.deal_since ?? a.as_of) || b.discount_pct - a.discount_pct,
 };
@@ -536,7 +536,7 @@ function matches(x) {
     && (!lead || (lead === "zaraz") === soon)
     && (!$("#leave").value || (x.leave_days != null && x.leave_days <= Number($("#leave").value)))
     && (x.stay_days == null || (x.stay_days >= lo && x.stay_days <= hi))
-    && x.current_price <= max;
+    && withBag(x) <= max;
 }
 
 function renderDeals(data) {
@@ -683,10 +683,11 @@ function renderLastMinute(data) {
 
 const ARCHIVE_STEP = 20;
 
-function outcome(a, asOf) {
+function outcome(a, asOf, checked) {
   if (a.outbound_date === asOf) return "Wylot dziś";
   if (a.outbound_date < asOf) return `Odleciał ${dayMonth.format(d(a.outbound_date))}`;
   if (a.last_seen !== asOf || a.last_price == null) {
+    if (!checked.has(a.operator)) return "Nie wiemy: dziś nie udało się sprawdzić wszystkich cen tego biura";
     return `Zniknął z oferty po ${a.last_seen ? dayMonth.format(d(a.last_seen)) : "?"} (wyprzedany lub wycofany)`;
   }
   const diff = a.last_price - a.current_price;
@@ -704,14 +705,17 @@ function renderArchive(data) {
   const asOf = data.as_of;
   const flown = rows.filter((a) => a.outbound_date <= asOf).length;
   const onSale = rows.filter((a) => a.outbound_date > asOf && a.last_seen === asOf && a.last_price != null);
-  const gone = rows.length - flown - onSale.length;
+  // A flight we don't see is gone only if its operator was fully checked that day.
+  const checked = new Set(data.status.operators.filter((o) => o.complete).map((o) => o.operator));
+  const unknown = rows.filter((a) => a.outbound_date > asOf && a.last_seen !== asOf && !checked.has(a.operator)).length;
+  const gone = rows.length - flown - onSale.length - unknown;
   const pricier = onSale.filter((a) => a.last_price - a.current_price >= 1).length;
   const avg = rows.reduce((s, a) => s + a.discount_pct, 0) / rows.length;
   $("#archive-summary").replaceChildren(el("p", {},
     `Z ostatnich ${data.archive.days} dni: ${plural(rows.length, "okazja", "okazje", "okazji")}, które już się skończyły, ` +
     `średnio ${pct.format(avg)}% poniżej zwykłej ceny. Już odleciało: ${flown}. Zniknęło z oferty (wyprzedane lub wycofane): ` +
     `${gone}. Nadal w sprzedaży: ${onSale.length}` + (onSale.length ? `, w tym drożej niż podczas okazji: ${pricier}.` : ".") +
-    " Archiwum liczymy według obecnej reguły, także dla okazji ogłoszonych przed jej zmianą."));
+    (unknown ? ` Dziś nie udało się sprawdzić: ${unknown}.` : "")));
   const tr = (a) => el("tr", {},
     el("td", {}, `${a.origin_name} – ${a.dest_name}`, el("small", {}, operatorInfo(a.operator).name)),
     el("td", {}, a.return_date ? `${dayMonth.format(d(a.outbound_date))} – ${dayMonth.format(d(a.return_date))}`
@@ -719,7 +723,7 @@ function renderArchive(data) {
     el("td", {}, money(a.current_price), el("small", {}, `−${pct.format(a.discount_pct)}%, zwykle ${money(a.baseline_used)}`)),
     el("td", {}, a.first_day === a.last_day ? dayMonth.format(d(a.first_day))
       : `${dayMonth.format(d(a.first_day))} – ${dayMonth.format(d(a.last_day))}`),
-    el("td", {}, outcome(a, asOf)));
+    el("td", {}, outcome(a, asOf, checked)));
   let shown = 0;
   const more = $("#archive-more");
   const step = () => {

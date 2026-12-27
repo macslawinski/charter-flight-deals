@@ -2,6 +2,7 @@
 
 import copy
 import json
+from contextlib import nullcontext
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -16,7 +17,7 @@ from ingest import last_minute as lm
 from ingest.config import load_settings
 from ingest.http_client import BlockedError
 from ingest.models import ParseError
-from ingest.sources import anex_lm, exim_lm, itaka_lm, r_pl_lm, sunfun_lm, tui_lm
+from ingest.sources import _packages, anex_lm, exim_lm, itaka_lm, r_pl_lm, sunfun_lm, tui_lm
 
 SAMPLE = json.loads((Path(__file__).parent / "fixtures/r_pl_lm_sample.json").read_text("utf-8"))
 PACKAGES = json.loads((Path(__file__).parent / "fixtures/packages_sample.json").read_text("utf-8"))
@@ -78,8 +79,47 @@ def test_crawl_stops_on_403_and_keeps_earlier_days(bundle):
 
     got = r_pl_lm.crawl(Client(), SOURCE, date(2026, 12, 23))  # pyright: ignore[reportArgumentType]
     assert calls == [["2026-12-24"], ["2026-12-25"]]
-    assert got["truncated"] and "403" in got["fetch_error"]
+    assert got["truncated"] and got["stopped"] and "403" in got["fetch_error"]
     assert len(r_pl_lm.parse(got)) == 2
+
+
+def test_an_odd_day_is_skipped_and_three_stop_the_crawl(bundle):
+    good, odd = bundle["days"]["2026-12-24"], ParseError("page 6: offers on null")
+    asked = []
+
+    def crawl(*answers):
+        asked.clear()
+
+        def fetch_day(day):
+            asked.append(day)
+            answer = answers[len(asked) - 1]
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+        source = replace(SOURCE, payload={**SOURCE.payload, "horizon_days": len(answers)})
+        return _packages.crawl_days(r_pl_lm.SOURCE, 1, 2, source, date(2026, 12, 23), fetch_day)
+
+    got = crawl(good, odd, StopIteration(), good)
+    assert list(got["days"]) == ["2026-12-24", "2026-12-27"] and len(asked) == 4
+    assert got["truncated"] and not got["stopped"] and "2026-12-25: ParseError" in got["fetch_error"]
+    got = crawl(good, odd, odd, odd, good)
+    assert len(asked) == 4 and got["stopped"]
+
+
+@pytest.mark.parametrize(("stopped", "refreshed"), [(False, 1), (True, 0)])
+def test_deals_are_refreshed_unless_the_crawl_was_stopped(monkeypatch, bundle, stopped, refreshed):
+    calls = []
+    got = {**bundle, "truncated": True, "fetch_error": "x", "stopped": stopped}
+    conn = SimpleNamespace(commit=lambda: None)
+    monkeypatch.setattr(r_pl_lm, "crawl", lambda *_: got)
+    monkeypatch.setattr(lm.store, "connect", lambda _url: nullcontext(conn))
+    monkeypatch.setattr(lm.store, "save_raw_fetch", lambda *_: 1)
+    monkeypatch.setattr(lm.store, "mark_parse_result", lambda *_: None)
+    monkeypatch.setattr(lm, "save_prices", lambda *_: None)
+    monkeypatch.setattr(lm, "refresh", lambda *a: calls.append(a) or 0)
+    assert lm.main(["--database-url", "postgresql://unused"]) == 3
+    assert len(calls) == refreshed
 
 
 # ---------- the other providers ----------
@@ -263,9 +303,9 @@ def test_anex_reads_every_page_and_skips_scheduled_flights():
 
 @pytest.mark.parametrize("answer", ["<html>new site</html>", 'x.ehtml("<table></table>")'])
 def test_anex_stops_when_the_page_changes(answer):
-    client, asked = fake(answer)
+    client, asked = fake(answer, answer, answer)
     got = anex_lm.crawl(client, one_day("anex_lm"), date(2027, 1, 4))
-    assert got["truncated"] and "ParseError" in got["fetch_error"] and len(asked) == 1
+    assert got["truncated"] and got["stopped"] and "ParseError" in got["fetch_error"] and len(asked) == 3
 
 
 # ---------- the rule ----------

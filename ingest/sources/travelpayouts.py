@@ -16,8 +16,9 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 from ingest.config import SourceConfig
-from ingest.http_client import PoliteClient, RequestCapReached
+from ingest.http_client import Fetcher
 from ingest.models import MarketFare, ParseError, Segment
+from ingest.sources._common import FETCH_ERRORS
 
 SOURCE = "travelpayouts"
 log = logging.getLogger(__name__)
@@ -32,19 +33,20 @@ def request_params(seg: Segment, limit: int) -> list[tuple[str, str]]:
     ]
 
 
-def crawl(client: PoliteClient, source: SourceConfig, segments: list[Segment]) -> dict[str, Any]:
-    """Fetch one response per segment. Returns a bundle {"responses": [...], "truncated": bool}."""
+def crawl(client: Fetcher, source: SourceConfig, segments: list[Segment]) -> dict[str, Any]:
+    """Fetch one response per segment, until a request fails. Returns a bundle {"responses": [...],
+    "truncated": bool, "fetch_error": str | None}."""
     limit = int(source.payload.get("limit", 1000))
-    bundle: dict[str, Any] = {"source": SOURCE, "responses": [], "truncated": False}
+    bundle: dict[str, Any] = {"source": SOURCE, "responses": [], "truncated": False, "fetch_error": None}
     for seg in segments:
         try:
-            resp = client.fetch(source, None, params=request_params(seg, limit))
-        except RequestCapReached:
-            bundle["truncated"] = True
+            body = client.fetch(source, None, params=request_params(seg, limit)).json()
+        except (*FETCH_ERRORS, ValueError) as e:  # ValueError: not JSON
+            bundle.update(truncated=True, fetch_error=f"{type(e).__name__}: {e}")
             break
         bundle["responses"].append({
             "origin": seg.origin_iata, "destination": seg.dest_iata,
-            "month": seg.dep_month.strftime("%Y-%m"), "body": resp.json(),
+            "month": seg.dep_month.strftime("%Y-%m"), "body": body,
         })
     return bundle
 

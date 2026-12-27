@@ -70,6 +70,12 @@ def test_wait_outcomes_follow_departed_flights_and_skip_crawl_gaps(db):  # noqa:
         for lead in (3, 2, 1):
             if last:
                 price(db, k, ago(lead), last)
+    # Not gone but renumbered: the same trip went on under a new flight number.
+    old, new = flight(db, 7, dep=left), flight(db, 8, dep=left)
+    db.execute("update flights set return_date = return_date + 1 where flight_key = any(%s)", ([old, new],))
+    db.execute("update flights set first_seen_at = last_seen_at + interval '1 hour' where flight_key = %s", (new,))
+    price(db, old, ago(28), 1000)
+    price(db, new, ago(2), 1000)
     other = left - timedelta(days=20)  # nothing at all was collected in this flight's last days
     price(db, flight(db, 9, dep=other), other - timedelta(days=25), 1000)
 
@@ -82,7 +88,7 @@ def test_wait_outcomes_follow_departed_flights_and_skip_crawl_gaps(db):  # noqa:
     assert [o[k] for k, _ in extra_pages.OUTCOMES] == [1, 1, 1, 1]
     assert o["first_day"] == o["last_day"] == left
     curve = {r["lead"]: (r["n"], r["ratio"]) for r in rows(extra_pages.WAIT_CURVE)}
-    assert curve[28] == (4, 1.0) and curve[1] == (3, 0.9)
+    assert curve[28] == (5, 1.0) and curve[1] == (3, 0.9)
 
 
 def test_wait_page_hides_small_samples():

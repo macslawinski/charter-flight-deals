@@ -76,29 +76,43 @@ where d.as_of = %(as_of)s
 order by d.discount_pct desc, d.current_price
 """
 
+# The page shows last_snapshot_date: the newest day with at least half of the previous day's prices. Until
+# r.pl (3 of 4 flights) is in, a new day has only a few operators and most routes would vanish.
 _STATUS = """
-select (select max(snapshot_date) from price_snapshots)            as last_snapshot_date,
-       (select min(snapshot_date) from price_snapshots)            as first_snapshot_date,
-       (select count(distinct snapshot_date) from price_snapshots) as history_days,
-       (select max(fetched_at) from raw_fetches
-         where parse_ok and operator in (select distinct operator from flights))
-                                                                   as last_successful_fetch,
-       (select count(*) from price_snapshots
-         where snapshot_date = (select max(snapshot_date) from price_snapshots)) as flights_priced
+with days as (
+    select snapshot_date, count(*) as n, lag(count(*)) over (order by snapshot_date) as before
+    from price_snapshots group by snapshot_date
+),
+shown as (
+    select * from days where n * 2 >= coalesce(before, 0) order by snapshot_date desc limit 1
+)
+select (select snapshot_date from shown)     as last_snapshot_date,
+       (select min(snapshot_date) from days) as first_snapshot_date,
+       (select count(*) from days)           as history_days,
+       (select n from shown)                 as flights_priced
 """
 
-# Per-operator freshness: one operator's outage must not hide behind the other's fresh data.
+# Per-operator freshness: one operator's outage must not hide behind the other's fresh data. An interrupted
+# crawl is not a check. complete = checked on the page's own date: only then is a missing flight really gone.
 _OPERATORS = """
-with last_day as (select max(snapshot_date) as d from price_snapshots)
+with checks as (
+    select operator, max(fetched_at) as last,
+           bool_or((fetched_at at time zone 'Europe/Warsaw')::date = %(as_of)s) as on_day
+    from raw_fetches
+    where parse_ok and operator in (select operator from flights)
+      and not coalesce((response->>'truncated')::boolean, false)
+    group by operator
+)
 select f.operator,
        max(s.snapshot_date)                                         as last_snapshot_date,
-       count(*) filter (where s.snapshot_date = (select d from last_day)) as flights_priced,
+       count(*) filter (where s.snapshot_date = %(as_of)s)          as flights_priced,
+       (select c.last from checks c where c.operator = f.operator)  as last_successful_fetch,
+       coalesce((select c.on_day from checks c where c.operator = f.operator), false) as complete,
        (select max(r.fetched_at) from raw_fetches r
-         where r.operator = f.operator and r.parse_ok)               as last_successful_fetch,
-       (select max(r.fetched_at) from raw_fetches r
-         where r.operator = f.operator and r.parse_ok is false)      as last_failed_parse
+         where r.operator = f.operator and r.parse_ok is false)     as last_failed_parse
 from price_snapshots s
 join flights f on f.flight_key = s.flight_key
+where s.snapshot_date <= %(as_of)s
 group by f.operator
 order by f.operator
 """
@@ -226,7 +240,7 @@ _RULE = """
 
 # What a deal's flight cost `k` days after we first showed it, per operator. Only flights that had
 # not left by then, and only days on which that operator was crawled: a gap in our data must not
-# look like a sold-out flight.
+# look like a sold-out flight. Nor must a new flight number (a new flight_key for the same trip).
 _AFTER_DEAL = """
 with rule as (""" + _RULE + """
     where d.as_of between %(as_of)s - 60 and %(as_of)s
@@ -251,6 +265,12 @@ cross join (values (3), (7)) k(days)
 join crawled c on c.operator = f.operator and c.snapshot_date = first.as_of + k.days
 left join price_snapshots s on s.flight_key = first.flight_key and s.snapshot_date = c.snapshot_date
 where f.outbound_date > c.snapshot_date
+  and (s.flight_key is not null or not exists (
+      select 1 from flights o
+      join price_snapshots n on n.flight_key = o.flight_key and n.snapshot_date = c.snapshot_date
+      where (o.operator, o.origin_iata, o.dest_iata, o.outbound_date, o.return_date)
+          = (f.operator, f.origin_iata, f.dest_iata, f.outbound_date, f.return_date)
+        and o.first_seen_at > f.last_seen_at))
 group by f.operator, k.days
 order by f.operator, k.days
 """
@@ -285,7 +305,8 @@ join flights f using (flight_key)
 left join destinations dest on dest.iata = f.dest_iata
 left join lateral (
     select s.snapshot_date, s.price_last from price_snapshots s
-    where s.flight_key = past.flight_key order by s.snapshot_date desc limit 1
+    where s.flight_key = past.flight_key and s.snapshot_date <= %(as_of)s
+    order by s.snapshot_date desc limit 1
 ) l on true
 order by past.last_day desc, past.discount_pct desc
 """
@@ -303,7 +324,7 @@ select max(snapshot_date) as last_snapshot_date,
                 filter (where snapshot_date = %(as_of)s), '{}') as operators,
        p.max_days
 from (select last_minute_days as max_days from pipeline_params) p
-left join package_prices on true
+left join package_prices on snapshot_date <= %(as_of)s
 group by p.max_days
 """
 _LAST_MINUTE = """
@@ -348,7 +369,6 @@ def _row(r: dict[str, Any]) -> dict[str, Any]:
 def build_payload(conn: psycopg.Connection[Any], generated_at: datetime) -> dict[str, Any]:
     with conn.cursor(row_factory=dict_row) as cur:
         status = cur.execute(_STATUS).fetchone() or {}
-        operators = [_row(r) for r in cur.execute(_OPERATORS).fetchall()]
         params = cur.execute(
             """select window_days, discount_threshold, min_baseline_flights, min_history_days,
                       baseline_stat,
@@ -356,6 +376,7 @@ def build_payload(conn: psycopg.Connection[Any], generated_at: datetime) -> dict
                       market_max_age_days from pipeline_params"""
         ).fetchone() or {}
         as_of = status.get("last_snapshot_date")
+        operators = [_row(r) for r in cur.execute(_OPERATORS, {"as_of": as_of}).fetchall()]
         deals: list[dict[str, Any]] = []
         market: dict[str, dict[str, Any]] = {}
         history: dict[str, list[dict[str, Any]]] = {}

@@ -97,7 +97,46 @@ def test_status_is_reported_per_operator(db):  # noqa: F811
     [op] = [o for o in payload["status"]["operators"] if o["operator"] == "test"]
     assert op["last_successful_fetch"] == "2027-01-15T06:00:00Z"
     assert op["last_snapshot_date"] == D.isoformat() and op["last_failed_parse"] is None
+    assert op["complete"] is True
     assert "travelpayouts" not in {o["operator"] for o in payload["status"]["operators"]}
+
+
+def test_an_interrupted_crawl_is_not_a_check(db):  # noqa: F811
+    price(db, flight(db, 0), D, 1600)
+    for day, response in ((14, {}), (15, {"truncated": True})):
+        store.save_raw_fetch(db, "test", {}, response, 200, datetime(2027, 1, day, 6, tzinfo=UTC))
+    db.execute("update raw_fetches set parse_ok = true where operator = 'test'")
+    [op] = [o for o in export_deals.build_payload(db, datetime(2027, 1, 15, 12, tzinfo=UTC))["status"]["operators"]
+            if o["operator"] == "test"]
+    assert op["last_successful_fetch"] == "2027-01-14T06:00:00Z" and op["complete"] is False
+
+
+def test_a_new_day_is_shown_only_with_half_of_the_usual_prices(db):  # noqa: F811
+    keys = [flight(db, i) for i in range(6)]
+    for k in keys:
+        history(db, k, 1600)
+        price(db, k, D, 1600)
+    db.execute("update price_snapshots set price_last = 1249 where flight_key = %s and "
+               "snapshot_date = %s", (keys[0], D - timedelta(days=1)))
+    db.execute("select refresh_deals(%s)", (D - timedelta(days=1),))
+    nxt = D + timedelta(days=1)
+
+    def shown():
+        payload = export_deals.build_payload(db, datetime(2027, 1, 16, 12, tzinfo=UTC))
+        [op] = [o for o in payload["status"]["operators"] if o["operator"] == "test"]
+        [old] = [a for a in payload["archive"]["deals"] if a["flight_key"] == keys[0]]
+        return (payload["as_of"], op["last_snapshot_date"], old["last_seen"], payload["status"]["flights_priced"],
+                payload["last_minute"]["status"]["last_snapshot_date"])
+
+    for day in (D, nxt):
+        db.execute("insert into package_prices values ('p', %s, %s, 1000)", (nxt + timedelta(days=3), day))
+    for k in keys[:2]:  # only the first, small operator is in
+        price(db, k, nxt, 1600)
+    today = D.isoformat()
+    assert shown() == (today, today, today, 6, today)
+    price(db, keys[2], nxt, 1600)
+    today = nxt.isoformat()
+    assert shown() == (today, today, today, 3, today)
 
 
 def test_same_flight_at_other_operator_is_listed_in_also(db):  # noqa: F811
@@ -270,9 +309,15 @@ def test_after_deal_counts_outcomes_and_ignores_days_without_a_crawl(db):  # noq
         rows = export_deals.build_payload(db, datetime(2027, 2, 1, tzinfo=UTC))["after_deal"]
         return [r for r in rows if r["operator"] == "test"]
 
-    price(db, keys[5], D + timedelta(days=4), 1600)  # nothing collected on day 3
+    for k in keys[3:]:
+        price(db, k, D + timedelta(days=4), 1600)  # nothing collected on day 3
     assert after(D + timedelta(days=4)) == []
     for k, p in zip(keys[:3], (1249, 1300, 1100), strict=True):  # keys[3] is gone
         price(db, k, D + timedelta(days=3), p)
     assert after(D + timedelta(days=3)) == [
         {"operator": "test", "days": 3, "n": 4, "gone": 1, "dearer": 1, "same": 1, "cheaper": 1}]
+    new = flight(db, 9)  # keys[3] is not gone after all: the operator changed its flight number
+    db.execute("update flights set first_seen_at = last_seen_at + interval '1 hour' where flight_key = %s", (new,))
+    price(db, new, D + timedelta(days=3), 1249)
+    assert after(D + timedelta(days=3)) == [
+        {"operator": "test", "days": 3, "n": 3, "gone": 0, "dearer": 1, "same": 1, "cheaper": 1}]

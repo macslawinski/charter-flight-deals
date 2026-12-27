@@ -10,10 +10,7 @@ from typing import Any
 
 from ingest.config import SourceConfig
 from ingest.models import ParseError
-from ingest.sources._common import FETCH_ERRORS, make_bundle
-
-# What an unexpected JSON shape raises while it is being read. ParseError is a ValueError too.
-SHAPE_ERRORS = (KeyError, IndexError, TypeError, ValueError, StopIteration)
+from ingest.sources._common import FETCH_ERRORS, MAX_SHAPE_ERRORS, SHAPE_ERRORS, make_bundle
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,20 +43,29 @@ def offer_url(site: str, path: Any) -> str:
     return site + path
 
 
+def crawl_each(keys: Iterable[str], fetch: Callable[[str], Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """`fetch` for each key: (answers, bundle fields saying what is missing). A key with an odd answer is
+    skipped; a failed request or MAX_SHAPE_ERRORS odd answers stop the crawl (`stopped`)."""
+    got: dict[str, Any] = {}
+    errors: list[str] = []
+    stopped = False
+    for key in keys:
+        try:
+            got[key] = fetch(key)
+        except (*FETCH_ERRORS, *SHAPE_ERRORS) as e:
+            errors.append(f"{key}: {type(e).__name__}: {e}")
+            stopped = isinstance(e, FETCH_ERRORS) or len(errors) >= MAX_SHAPE_ERRORS
+            if stopped:
+                break
+    return got, {"truncated": bool(errors), "fetch_error": "; ".join(errors) or None, "stopped": stopped}
+
+
 def crawl_days(name: str, version: int, passengers: int, source: SourceConfig, today: date,
                fetch_day: Callable[[date], Any]) -> dict[str, Any]:
-    """The raw bundle: `fetch_day` for each departure day of the horizon, until one fails."""
-    days: dict[str, Any] = {}
-    error: str | None = None
-    for i in range(1, int(source.payload["horizon_days"]) + 1):
-        day = today + timedelta(days=i)
-        try:
-            days[day.isoformat()] = fetch_day(day)
-        except (*FETCH_ERRORS, *SHAPE_ERRORS) as e:  # keep the days we have
-            error = f"{day}: {type(e).__name__}: {e}"
-            break
-    return make_bundle(name, version, passengers, today, truncated=error is not None,
-                       fetch_error=error, days=days)
+    """The raw bundle: `fetch_day` for each departure day of the horizon (see crawl_each)."""
+    keys = ((today + timedelta(days=i)).isoformat() for i in range(1, int(source.payload["horizon_days"]) + 1))
+    days, missing = crawl_each(keys, lambda key: fetch_day(date.fromisoformat(key)))
+    return make_bundle(name, version, passengers, today, **missing, days=days)
 
 
 def cheapest(days: dict[str, Any], offers: Iterable[PackageOffer]) -> list[PackageOffer]:

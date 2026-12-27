@@ -20,7 +20,6 @@ enabled = true
 method = "GET"
 url = "https://r.pl/api/czartery"
 headers = { "Accept" = "application/json" }
-cookie_env = "RPL_COOKIE"  # not required as of 2026-11-04; leave unset in .env
 
 [sources.r_pl.payload]
 # Passenger birth dates (adults). Price per person = CenaRazem / number of passengers.
