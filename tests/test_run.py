@@ -133,3 +133,11 @@ def test_stale_reports_each_operator_without_a_recent_complete_crawl(local_db):
     fetch("exim", 1, {}, "unexpected shape")
     found = stale(local_db, now)
     assert len(found) == 2 and "TUI" in found[0] and "Exim" in found[1]
+
+
+def test_database_size_is_reported_only_above_the_limit(local_db):
+    from check_anex import too_big
+
+    assert too_big(local_db) == []
+    [found] = too_big(local_db, max_mb=0)
+    assert "compact_old_prices" in found

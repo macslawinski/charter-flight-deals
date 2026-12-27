@@ -38,6 +38,7 @@ from ingest.models import FlightOffer, ParseError
 from ingest.sources._common import (
     FETCH_ERRORS,
     MAX_SHAPE_ERRORS,
+    SHAPE_ERRORS,
     as_flight_no,
     as_iata,
     check_bundle,
@@ -61,7 +62,6 @@ _LEG = re.compile(
 _PRICE = re.compile(r'data-cat-price="([^"]*)"[^>]*data-cat-currency="([^"]*)"')
 _CITY_ID = re.compile(r"^\d+\.\d+$")  # SAMO city id, e.g. "1885.6"
 PLN = "4"
-_SHAPE_ERRORS = (KeyError, TypeError, AttributeError, ValueError)  # ParseError is a ValueError
 
 log = logging.getLogger(__name__)
 
@@ -144,7 +144,7 @@ def crawl(client: Fetcher, source: SourceConfig, today: date) -> dict[str, Any]:
             for t in targets:
                 try:
                     _crawl_route(client, source, s["id"], t["id"], today, adults, requests)
-                except _SHAPE_ERRORS as e:
+                except SHAPE_ERRORS as e:
                     log.error("anex route %s -> %s: unexpected shape: %s", s["id"], t, e)
                     bad_routes.append(f"{s['id']} -> {t}: {type(e).__name__}: {e}")
                     if len(bad_routes) >= MAX_SHAPE_ERRORS:
@@ -152,7 +152,7 @@ def crawl(client: Fetcher, source: SourceConfig, today: date) -> dict[str, Any]:
     except FETCH_ERRORS as e:
         log.error("anex crawl stopped: %s", e)
         fetch_error = str(e)
-    except _SHAPE_ERRORS as e:
+    except SHAPE_ERRORS as e:
         log.error("anex crawl: unexpected shape: %s", e)
         error = f"{type(e).__name__}: {e}"
     log.info("anex: %d price requests, %d itineraries", len(requests),

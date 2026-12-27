@@ -17,7 +17,7 @@ Two modes — pick from the situation:
 - The user plans to ask Rainbow for permission before going public. Behave like a polite, honest
   client: keep the existing `User-Agent`, no rotating IPs/headers, no captcha or anti-bot bypassing.
   If the site blocks or challenges, **stop and report** — working around it would undermine that plan.
-- Cookies/tokens are secrets: they go to `.env` (`RPL_COOKIE`), never into `sources.toml`, fixtures,
+- Cookies/tokens are secrets: they go to `.env` (r.pl needs none so far), never into `sources.toml`, fixtures,
   commits or chat summaries. Scrub them from anything you save.
 - Raw responses are large. Never Read them whole — inspect with
   `python scripts/json_shape.py <file>` (structure only) to save context.

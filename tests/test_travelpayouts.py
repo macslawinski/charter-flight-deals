@@ -6,8 +6,10 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
+import httpx
 import pytest
 
+from ingest.config import load_settings
 from ingest.models import ParseError, Segment
 from ingest.sources import travelpayouts
 
@@ -85,3 +87,22 @@ def test_request_params_ask_for_direct_round_trips_in_pln():
     assert p == {"origin": "WAW", "destination": "TFS", "departure_at": "2026-12",
                  "one_way": "false", "direct": "true", "currency": "pln", "sorting": "price",
                  "limit": "1000"}
+
+
+@pytest.mark.parametrize("bad", [RuntimeError("giving up on x after 5 attempts"), httpx.ConnectTimeout("t"), "not json"])
+def test_crawl_keeps_what_it_has_when_a_request_fails(bad):
+    asked = []
+
+    class Client:
+        def fetch(self, source, payload=None, *, path="", params=None):
+            asked.append(dict(params or [])["destination"])
+            if len(asked) < 2:
+                return httpx.Response(200, json=SAMPLE["responses"][0]["body"])
+            if isinstance(bad, Exception):
+                raise bad
+            return httpx.Response(200, text=bad)
+
+    bundle = travelpayouts.crawl(Client(), load_settings().sources["travelpayouts"], [TFS, HRG, NBE])
+    assert asked == ["TFS", "HRG"]
+    assert bundle["truncated"] and bundle["fetch_error"]
+    assert list(travelpayouts.parse(bundle)) == [TFS]

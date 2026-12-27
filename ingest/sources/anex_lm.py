@@ -22,13 +22,14 @@ from urllib.parse import urlencode
 from ingest.config import SourceConfig
 from ingest.http_client import Fetcher
 from ingest.models import ParseError
-from ingest.sources._common import FETCH_ERRORS, check_bundle, make_bundle, req
+from ingest.sources._common import check_bundle, make_bundle, req
 from ingest.sources._packages import (
     SHAPE_ERRORS,
     Details,
     PackageOffer,
     as_price,
     cheapest,
+    crawl_each,
     offer_key,
 )
 from ingest.sources.anex import _EHTML, PLN
@@ -86,26 +87,25 @@ def _page(text: str) -> tuple[list[dict[str, str]], int]:
 
 
 def crawl(client: Fetcher, source: SourceConfig, today: date) -> dict[str, Any]:
-    """The raw bundle: every page for each departure city and country, until one fails."""
+    """The raw bundle: every page for each departure city and country (see crawl_each)."""
     p = source.payload
     last_day = today + timedelta(days=int(p["horizon_days"]))
-    searches: dict[str, list[dict[str, str]]] = {}
-    error: str | None = None
-    for town, state in product(p["towns"], p["states"]):
-        rows = searches[f"{town}.{state}"] = []
+
+    def search(key: str) -> list[dict[str, str]]:
+        town, state = key.split(".")
+        rows: list[dict[str, str]] = []
         page = last = 1
-        try:
-            while page <= last:
-                q = _search(town, state, today + timedelta(days=1), last_day,
-                            (int(p["nights_from"]), int(p["nights_to"])), samo_action="PRICES", PRICEPAGE=page,
-                            PARTITION_PRICE=ONE_PER_HOTEL)
-                found, pages = _page(client.fetch(source, params=list(q.items())).text)
-                rows += [r for r in found if "REGULAR" not in r["tour"]]
-                page, last = page + 1, max(last, pages)
-        except (*FETCH_ERRORS, *SHAPE_ERRORS) as e:  # keep what we have
-            error = f"{town}.{state} page {page}: {type(e).__name__}: {e}"
-            break
-    return make_bundle(SOURCE, VERSION, ADULTS, today, truncated=error is not None, fetch_error=error,
+        while page <= last:
+            q = _search(town, state, today + timedelta(days=1), last_day,
+                        (int(p["nights_from"]), int(p["nights_to"])), samo_action="PRICES", PRICEPAGE=page,
+                        PARTITION_PRICE=ONE_PER_HOTEL)
+            found, pages = _page(client.fetch(source, params=list(q.items())).text)
+            rows += [r for r in found if "REGULAR" not in r["tour"]]
+            page, last = page + 1, max(last, pages)
+        return rows
+
+    searches, missing = crawl_each((f"{t}.{s}" for t, s in product(p["towns"], p["states"])), search)
+    return make_bundle(SOURCE, VERSION, ADULTS, today, **missing,
                        towns=p["towns"], states=p["states"], searches=searches)
 
 

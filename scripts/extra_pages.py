@@ -275,6 +275,15 @@ followed as (  -- price about `weeks` before departure and the last price in the
     group by operator, flight_key, outbound_date, weeks
 )
 """
+# Not gone: the operator changed the flight number, so the same trip went on under a new flight_key.
+_RENUMBERED = """
+    select old.flight_key from departed d join flights old using (flight_key)
+    join flights new on (new.operator, new.origin_iata, new.dest_iata, new.outbound_date, new.return_date)
+                      = (old.operator, old.origin_iata, old.dest_iata, old.outbound_date, old.return_date)
+                    and new.first_seen_at > old.last_seen_at
+    join price_snapshots s on s.flight_key = new.flight_key
+                          and s.snapshot_date between new.outbound_date - 3 and new.outbound_date - 1
+"""
 WAIT_OUTCOMES = _DEPARTED + """
 select operator, weeks, count(*) as n,
        count(*) filter (where p1 <= p0 * (1 - discount_threshold))             as cheaper,
@@ -282,7 +291,8 @@ select operator, weeks, count(*) as n,
        count(*) filter (where p1 > p0)                                         as dearer,
        count(*) filter (where p1 is null)                                      as gone,
        min(outbound_date) as first_day, max(outbound_date) as last_day
-from followed cross join pipeline_params where p0 is not null
+from followed cross join pipeline_params
+where p0 is not null and (p1 is not null or flight_key not in (""" + _RENUMBERED + """))
 group by operator, weeks order by operator, weeks desc
 """
 WAIT_CURVE = _DEPARTED + """

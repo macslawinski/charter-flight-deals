@@ -37,7 +37,7 @@ no migration, no deploy. First deals appear after 7 days of history; say so, don
 
 After the first run read the step's log, not only the job result (`continue-on-error` keeps it green):
 `gh run view <id> --log | grep last_minute`, and expect about as many offers as in the table.
-Exit codes: 1 = the site's format changed, 2 = disabled or no database, 3 = stopped early (403, cap).
+Exit codes: 1 = the site's format changed, 2 = disabled or no database, 3 = incomplete: stopped early (403, cap) or an odd day skipped.
 
 ## Repair
 `ParseError` names the day, row and field. Save one bundle, compare with

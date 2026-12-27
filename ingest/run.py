@@ -30,7 +30,7 @@ log = logging.getLogger("ingest")
 def code_version(source: SourceConfig) -> str:
     """Hash of the code and config a crawl of `source` runs on. Saved with every raw fetch: Anex runs
     from a hand-deployed copy (homeassistant-addon/), scripts/check_anex.py compares the two."""
-    h = hashlib.sha256(repr(source).encode())  # env var names only, no cookie or token values
+    h = hashlib.sha256(repr(source).encode())  # env var names only, no token values
     for name in ("run", "config", "http_client", "models", "store", "sources/_common",
                  f"sources/{source.name}"):
         # read_text: same hash for CRLF (Windows checkout, copied to the add-on) and LF (CI)

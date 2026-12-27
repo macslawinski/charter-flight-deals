@@ -5,7 +5,7 @@
 
 Run after `ingest.run` so today's deals get their segments fetched first. Never touches the deal
 rule; the export joins the result via market_reference(as_of).
-Exit codes: 0 ok, 1 fetch/parse failed, 2 configuration error, 3 request cap hit (incomplete).
+Exit codes: 0 ok, 1 nothing fetched or parse failed, 2 configuration error, 3 stopped early (incomplete).
 """
 
 from __future__ import annotations
@@ -19,12 +19,11 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
-import httpx
 import psycopg
 
 from ingest import store
 from ingest.config import load_settings
-from ingest.http_client import BlockedError, PoliteClient
+from ingest.http_client import PoliteClient
 from ingest.models import ParseError
 from ingest.sources import travelpayouts
 
@@ -73,20 +72,18 @@ def main(argv: list[str] | None = None) -> int:
         if not segments:
             return 0
         with PoliteClient(settings) as client:
-            try:
-                bundle = travelpayouts.crawl(client, source, segments)
-            except (BlockedError, httpx.HTTPError) as e:
-                # 401/403 = bad or revoked token; don't retry, don't hammer.
-                log.error("fetch failed after %d requests: %s", client.request_count, e)
-                return 1
+            bundle = travelpayouts.crawl(client, source, segments)
             log.info("%d requests sent", client.request_count)
+        if not bundle["responses"]:  # e.g. 401/403 = bad or revoked token
+            log.error("nothing fetched: %s", bundle["fetch_error"])
+            return 1
         if args.save_raw:
             args.save_raw.parent.mkdir(parents=True, exist_ok=True)
             args.save_raw.write_text(json.dumps(bundle, ensure_ascii=False), encoding="utf-8")
 
     truncated = bool(bundle.get("truncated")) if isinstance(bundle, dict) else False
     if truncated:
-        log.error("run hit max_requests_per_run; some segments were not fetched")
+        log.error("crawl stopped early (%s); some segments were not fetched", bundle.get("fetch_error"))
 
     if args.dry_run:
         parsed = travelpayouts.parse(bundle)

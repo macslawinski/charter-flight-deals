@@ -93,3 +93,53 @@ def test_retry_after_http_date():
     assert wait(in_a_minute) == pytest.approx(60, abs=3)
     assert wait("Wed, 21 Oct 2015 07:28:00 GMT") == 0
     assert wait("soon") is None
+
+
+def _client(monkeypatch, handler, **settings):
+    import httpx
+
+    from ingest import http_client
+
+    monkeypatch.setattr(http_client.time, "sleep", lambda _s: None)
+    client = http_client.PoliteClient(replace(load_settings(), **settings))
+    client._client = httpx.Client(transport=httpx.MockTransport(handler))
+    return client
+
+
+def test_403_stops_after_one_request(monkeypatch):
+    import httpx
+
+    from ingest.http_client import BlockedError
+
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(403)
+
+    with _client(monkeypatch, handler) as c, pytest.raises(BlockedError, match="403 from "):
+        c.fetch(replace(load_settings().sources["itaka"], url="https://example.test/"))
+    assert len(calls) == 1
+
+
+def test_request_cap_counts_redirects(monkeypatch):
+    import httpx
+
+    from ingest.http_client import RequestCapReached
+
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        if request.url.path == "/":
+            return httpx.Response(307, headers={"Location": "/moved"})
+        return httpx.Response(200)
+
+    src = replace(load_settings().sources["itaka"], url="https://example.test/", follow_redirects=True,
+                  max_requests_per_run=4)
+    with _client(monkeypatch, handler) as c:
+        c.fetch(src)
+        c.fetch(src)
+        with pytest.raises(RequestCapReached):
+            c.fetch(src)
+        assert c.request_count == len(calls) == 4

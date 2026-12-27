@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Tracks flight-only charter prices from Polish tour operators and flags genuine deals."
 requires-python = ">=3.12"
 dependencies = [
-    "httpx>=0.27",
+    "httpx>=0.27,<1",  # every crawl installs the newest: a new major version must not get in unseen
     "psycopg[binary]>=3.2",
     "python-dotenv>=1.0",
     "tzdata>=2024.1; sys_platform == 'win32'",  # zoneinfo has no system tz database on Windows
@@ -19,9 +19,6 @@ dev = [
 site = [  # scripts/build_pages.py (route preview images); not needed for ingestion
     "Pillow>=10",
 ]
-
-[project.scripts]
-cfd-ingest = "ingest.run:main"
 
 [build-system]
 requires = ["setuptools>=69"]

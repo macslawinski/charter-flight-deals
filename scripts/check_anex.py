@@ -1,4 +1,5 @@
-"""Fail when an operator's flights are stale or the Anex add-on runs old code (ingest.yml, data-health).
+"""Fail when an operator's flights are stale, the Anex add-on runs old code or the database is nearly full
+(ingest.yml, data-health).
 
     python scripts/check_anex.py [--database-url URL]
 
@@ -26,6 +27,7 @@ from ingest.run import code_version
 MAX_AGE = timedelta(hours=30)  # two runs a day; same limit as staleAfterHours in web/public/app.js
 # r.pl is not here: its crawl fails the run itself.
 ON_GITHUB = {"itaka": "Itaka", "tui": "TUI", "exim": "Exim"}
+MAX_DB_MB = 400  # the free plan allows 500 MB, then writes stop; it grows by up to ~10 MB a day
 
 
 def problems(conn: psycopg.Connection[Any], now: datetime, expected_version: str) -> list[str]:
@@ -58,8 +60,16 @@ def stale(conn: psycopg.Connection[Any], now: datetime) -> list[str]:
             for op, name in ON_GITHUB.items() if op not in clean or now - clean[op] > MAX_AGE]
 
 
+def too_big(conn: psycopg.Connection[Any], max_mb: int = MAX_DB_MB) -> list[str]:
+    row = conn.execute("select pg_database_size(current_database()) / 1024 / 1024").fetchone()
+    assert row is not None
+    if row[0] <= max_mb:
+        return []
+    return [f"the database has {row[0]} MB of the free plan's 500: run compact_old_prices (migration 031, ask first)"]
+
+
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Check data freshness and the Anex add-on's code version.")
+    ap = argparse.ArgumentParser(description="Check data freshness, the Anex add-on's code version and the database size.")
     ap.add_argument("--database-url", help="override DATABASE_URL")
     args = ap.parse_args()
     settings = load_settings()
@@ -69,7 +79,7 @@ def main() -> int:
         return 2
     with store.connect(url) as conn:
         now = datetime.now(UTC)
-        found = problems(conn, now, code_version(settings.sources["anex"])) + stale(conn, now)
+        found = problems(conn, now, code_version(settings.sources["anex"])) + stale(conn, now) + too_big(conn)
     for p in found:
         print(f"::error::{p}")
     return 1 if found else 0

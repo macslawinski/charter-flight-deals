@@ -106,7 +106,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.save_raw:
             args.save_raw.write_text(json.dumps(bundle, ensure_ascii=False), encoding="utf-8")
         if bundle["truncated"]:
-            log.error("crawl stopped early (%s); data is incomplete", bundle["fetch_error"])
+            log.error("data is incomplete (%s)", bundle["fetch_error"])
         if args.dry_run:
             log.info("parsed %d offers (dry run, nothing written)", len(provider.parse(bundle)))
             return 3 if bundle["truncated"] else 0
@@ -124,13 +124,13 @@ def main(argv: list[str] | None = None) -> int:
             store.mark_parse_result(conn, raw_id, None)
             save_prices(conn, offers, today)
             conn.commit()  # a failed details request must not lose the day's prices
-            if bundle["truncated"]:  # maybe blocked: no more requests
+            if bundle["stopped"]:  # maybe blocked: no more requests
                 return 3
             n = refresh(conn, client, source, offers, today)
             conn.commit()
     log.info("raw_fetches.id=%d: %d offers, %d real last-minute deals for %s",
              raw_id, len(offers), n, today)
-    return 0
+    return 3 if bundle["truncated"] else 0
 
 
 if __name__ == "__main__":

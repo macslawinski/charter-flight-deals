@@ -25,7 +25,15 @@ from urllib.parse import urlencode
 from ingest.config import SourceConfig
 from ingest.http_client import Fetcher
 from ingest.models import FlightOffer, ParseError
-from ingest.sources._common import FETCH_ERRORS, as_iata, check_bundle, make_bundle, req
+from ingest.sources._common import (
+    FETCH_ERRORS,
+    MAX_SHAPE_ERRORS,
+    SHAPE_ERRORS,
+    as_iata,
+    check_bundle,
+    make_bundle,
+    req,
+)
 
 OPERATOR = "r_pl"
 SITE = "https://r.pl/bilety-czarterowe"
@@ -56,8 +64,9 @@ def _batched(items: list[str], size: int) -> Iterator[list[str]]:
 def crawl(client: Fetcher, source: SourceConfig, today: date) -> dict[str, Any]:
     """Fetch everything for one run and return the raw bundle (JSON-serializable).
 
-    A fetch failure (request cap, 403, 4xx/5xx after retries, network) stops the crawl and marks
-    the bundle truncated, keeping the destinations completed so far.
+    A fetch failure (request cap, 403, 4xx/5xx after retries, network) stops the crawl, and so do
+    MAX_SHAPE_ERRORS unexpected responses; one of those only skips its destination. Either way the
+    bundle is marked truncated and keeps the completed destinations.
     """
     births = _birth_params(source)
     horizon = int(source.payload.get("horizon_days", 365))
@@ -68,8 +77,7 @@ def crawl(client: Fetcher, source: SourceConfig, today: date) -> dict[str, Any]:
     iatas: list[str] = []
     outbound: dict[str, Any] = {}
     inbound: dict[str, list[Any]] = {}
-    truncated = False
-    fetch_error: str | None = None
+    errors: list[str] = []
     try:
         destinations = client.fetch(
             source,
@@ -79,17 +87,21 @@ def crawl(client: Fetcher, source: SourceConfig, today: date) -> dict[str, Any]:
         iatas = [req(d, "Klucz", f"$.Destynacje[{i}]") for i, d in
                  enumerate(req(destinations, "Destynacje", "$"))]
         for iata in iatas:
-            _crawl_destination(client, source, iata, births, dmin, dmax, batch_size,
-                               outbound, inbound)
+            try:
+                _crawl_destination(client, source, iata, births, dmin, dmax, batch_size,
+                                   outbound, inbound)
+            except SHAPE_ERRORS as e:
+                log.error("r_pl %s: unexpected response: %s", iata, e)
+                errors.append(f"{iata}: {type(e).__name__}: {e}")
+                if len(errors) >= MAX_SHAPE_ERRORS:
+                    break
     except FETCH_ERRORS as e:
         log.error("r_pl crawl stopped: %s (%d/%d destinations)", e, len(inbound), len(iatas))
-        truncated, fetch_error = True, str(e)
-        for iata in set(outbound) - set(inbound):
-            del outbound[iata]
+        errors.append(str(e))
 
-    return make_bundle(OPERATOR, BUNDLE_VERSION, len(births), today, truncated=truncated,
-                       fetch_error=fetch_error, destinations=destinations, outbound=outbound,
-                       inbound=inbound)
+    return make_bundle(OPERATOR, BUNDLE_VERSION, len(births), today, truncated=bool(errors),
+                       fetch_error="; ".join(errors) or None, destinations=destinations,
+                       outbound=outbound, inbound=inbound)
 
 
 def _crawl_destination(
@@ -111,7 +123,6 @@ def _crawl_destination(
                 ("dataMax", dmax), ("oneWay", "false")],
     ).json()
     _list(out, f"{PATH_OUTBOUND} response for {iata}")
-    outbound[iata] = out
     pakiety = sorted({p for g in out for t in g.get("Bilety") or [] for p in t.get("Pakiety") or []})
     returns: list[Any] = []
     for batch in _batched(pakiety, batch_size):
@@ -119,7 +130,7 @@ def _crawl_destination(
             source, path=PATH_INBOUND, params=[*[("pakietId", p) for p in batch], *births]
         )
         returns.extend(_list(resp.json(), f"{PATH_INBOUND} response for {iata}"))
-    inbound[iata] = returns
+    outbound[iata], inbound[iata] = out, returns
     log.info("r_pl %s: %d outbound dates, %d pakiety", iata, len(out), len(pakiety))
 
 

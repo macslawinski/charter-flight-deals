@@ -42,7 +42,6 @@ jobs:
         if: ${{ !inputs.market_only }}
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          RPL_COOKIE: ${{ secrets.RPL_COOKIE }}
       # Last-minute packages (PoC): same site, so after the flights and only if that crawl was clean
       # (a 403 must stop everything). ~30 requests, ~3 min. A failure only shows as a warning.
       - run: python -m ingest.last_minute
@@ -85,8 +84,8 @@ jobs:
 
   # Anex is not crawled here: its API answers 403 to GitHub's runners. It runs from the home
   # connection as a Home Assistant add-on (homeassistant-addon/), before the 00:17/16:17 crons.
-  # Alert (failed job = GitHub email): flights of Anex, Itaka, TUI or Exim older than 30 h, or the
-  # add-on runs old code.
+  # Alert (failed job = GitHub email): flights of Anex, Itaka, TUI or Exim older than 30 h, the
+  # add-on runs old code, or the database is over 400 of its 500 MB.
   data-health:
     if: ${{ inputs.sources == '' }}
     runs-on: ubuntu-latest

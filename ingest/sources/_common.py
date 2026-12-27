@@ -13,7 +13,9 @@ from ingest.models import ParseError
 # What PoliteClient.fetch raises when a request can't be completed: RequestCapReached, BlockedError
 # and giving up after retries are RuntimeErrors. Crawls stop on these and keep what they have.
 FETCH_ERRORS = (RuntimeError, httpx.HTTPError)
-# One odd route or airport is skipped and the run marked incomplete; this many mean the site
+# What an unexpected response raises while it is being read. ParseError is a ValueError too.
+SHAPE_ERRORS = (KeyError, IndexError, TypeError, AttributeError, ValueError, StopIteration)
+# One odd route, airport or day is skipped and the run marked incomplete; this many mean the site
 # changed: stop asking and fail the run.
 MAX_SHAPE_ERRORS = 3
 

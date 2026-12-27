@@ -8,7 +8,8 @@ Operational checklist for Product A (charter flight deals). Rules: `CLAUDE.md`. 
 - [ ] C: regular `check-deals`: cron ran, no parse failures, flights/day stable per operator.
       Itaka has no snapshots for 2026-11-13…11-26 and 2026-12-02; watch for new gaps.
 - [ ] C (next ~**2027-01-24**, then monthly; ask first, it deletes rows): `compact_old_prices` (migration 031).
-      The free plan has 500 MB, shared with Product B; 238 MB used on 2026-12-24 after the first run.
+      The free plan has 500 MB, shared with Product B; 238 MB used on 2026-12-24 after the first run, 295 MB on
+      2026-12-27. The `data-health` job fails above 400 MB: then don't wait for the date.
 - [ ] U (before **2027-03-03**): new `github_dispatch_token`; the `token-expiry` job fails 7 days ahead and
       says what to do.
 - [ ] U: look at the private site and judge whether the deals make sense to a human.
@@ -21,6 +22,8 @@ Operational checklist for Product A (charter flight deals). Rules: `CLAUDE.md`. 
 - [ ] C (~**2026-12-31**, after 7 days of history): check the first r.pl last-minute package deals.
 - [x] U: packages from Itaka, Exim, Sun & Fun and TUI switched on 2026-12-24, Anex in the HA add-on
       (skill `last-minute-providers`); their first deals can appear ~2027-01-01.
+- [ ] C (after **2027-01-31**): delete `_RULE` in `scripts/export_deals.py` and its test (pre-018 rows): the last
+      such row is from 2026-12-01 and by then no window reaches it.
 - [ ] U: Anex never yields a deal under the own-price-drop rule (fixed price grid): keep it as baseline
       data only, or show its flights another way? (They already appear on route pages and `/ten-sam-lot`.)
 - [ ] U: pick a donation service (e.g. buycoffee.to) → C: set `donateUrl` in `web/public/app.js`
@@ -52,6 +55,8 @@ Operational checklist for Product A (charter flight deals). Rules: `CLAUDE.md`. 
       picture for posts.
 
 ## Done
+- 2026-12-27: audit fixes: a day without r.pl's prices is not shown yet, "gone" only after a full check, one odd response
+  no longer ends a crawl (r.pl, last minute), price filter counts the bag, alert on database size.
 - 2026-12-25: e-mail alert when Itaka, TUI or Exim flights are over 30 h old (job `data-health`, was `anex-health`);
   privacy section, "Zła cena?" link (hidden until there is a contact address).
 - 2026-12-24: ready for search engines: the domain is one repository variable (`SITE_URL`), canonical link and site name

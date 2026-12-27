@@ -67,8 +67,6 @@ class PoliteClient:
     ) -> httpx.Response:
         """Send one request to `source.url` + `path`. `params` may repeat keys (list of pairs)."""
         headers = dict(source.headers)
-        if source.cookie:
-            headers["Cookie"] = source.cookie
         if source.token_header and source.token:
             headers[source.token_header] = source.token
         url = f"{source.url.rstrip('/')}/{path.lstrip('/')}" if path else source.url

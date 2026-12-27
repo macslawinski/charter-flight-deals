@@ -23,7 +23,6 @@ class SourceConfig:
     url: str
     headers: dict[str, str] = field(default_factory=dict)
     payload: dict[str, Any] = field(default_factory=dict)
-    cookie_env: str | None = None
     token_env: str | None = None      # env var holding an API token (never in the toml)
     token_header: str | None = None   # header the token is sent in, e.g. X-Access-Token
     follow_redirects: bool = False
@@ -31,10 +30,6 @@ class SourceConfig:
     # Override [defaults] delays, e.g. shorter for an official API with its own rate limits.
     min_delay_seconds: float | None = None
     max_delay_seconds: float | None = None
-
-    @property
-    def cookie(self) -> str | None:
-        return os.environ.get(self.cookie_env) if self.cookie_env else None
 
     @property
     def token(self) -> str | None:
@@ -68,7 +63,6 @@ def load_settings(path: Path = DEFAULT_CONFIG) -> Settings:
             url=cfg["url"],
             headers=cfg.get("headers", {}),
             payload=cfg.get("payload", {}),
-            cookie_env=cfg.get("cookie_env"),
             token_env=cfg.get("token_env"),
             token_header=cfg.get("token_header"),
             follow_redirects=bool(cfg.get("follow_redirects", False)),

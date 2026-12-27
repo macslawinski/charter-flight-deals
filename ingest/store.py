@@ -53,7 +53,7 @@ _STAGE = """
 create temp table stage_offers (
     flight_key text, operator text, origin_iata text, dest_iata text,
     outbound_date date, return_date date, flight_no text,
-    price numeric(10, 2), seats_left integer, observed_at timestamptz, offer_url text
+    price numeric(10, 2), observed_at timestamptz, offer_url text
 ) on commit drop
 """
 
@@ -71,15 +71,13 @@ on conflict (flight_key) do update
 """
 
 _UPSERT_SNAPSHOTS = """
-insert into price_snapshots as ps (flight_key, snapshot_date, price_last, price_min, seats_left,
-                                   n_obs, first_observed_at, last_observed_at)
-select flight_key, %(snapshot_date)s, price, price, seats_left, 1, observed_at, observed_at
+insert into price_snapshots as ps (flight_key, snapshot_date, price_last, price_min, n_obs,
+                                   first_observed_at, last_observed_at)
+select flight_key, %(snapshot_date)s, price, price, 1, observed_at, observed_at
 from stage_offers
 on conflict (flight_key, snapshot_date) do update
     set price_last = case when excluded.last_observed_at >= ps.last_observed_at
                           then excluded.price_last else ps.price_last end,
-        seats_left = case when excluded.last_observed_at >= ps.last_observed_at
-                          then excluded.seats_left else ps.seats_left end,
         price_min  = least(ps.price_min, excluded.price_min),
         n_obs      = ps.n_obs + 1,
         first_observed_at = least(ps.first_observed_at, excluded.first_observed_at),
@@ -103,7 +101,7 @@ def upsert_offers(conn: psycopg.Connection[Any], offers: list[FlightOffer],
         for o in offers:
             copy.write_row((o.flight_key, o.operator, o.origin_iata, o.dest_iata,
                             o.outbound_date, o.return_date, o.flight_no,
-                            o.price_pln, o.seats_left, o.observed_at, o.offer_url))
+                            o.price_pln, o.observed_at, o.offer_url))
     conn.execute(_UPSERT_FLIGHTS)
     conn.execute(_UPSERT_SNAPSHOTS, {"snapshot_date": snapshot_date})
     conn.execute("drop table stage_offers")  # allow several upserts in one transaction
