@@ -55,6 +55,8 @@ Operational checklist for Product A (charter flight deals). Rules: `CLAUDE.md`. 
       picture for posts.
 
 ## Done
+- 2026-12-28: price statistics: `/statystyki` (flights that got cheaper or dearer, deals per day, prices per destination) and a
+  price history chart on every `/loty-do/` page.
 - 2026-12-27: audit fixes: a day without r.pl's prices is not shown yet, "gone" only after a full check, one odd response
   no longer ends a crawl (r.pl, last minute), price filter counts the bag, alert on database size.
 - 2026-12-25: e-mail alert when Itaka, TUI or Exim flights are over 30 h old (job `data-health`, was `anex-health`);
