@@ -15,10 +15,10 @@ Operational checklist for Product A (charter flight deals). Rules: `CLAUDE.md`. 
 - [ ] U: look at the private site and judge whether the deals make sense to a human.
 
 ## Next
-- [ ] C (~**2026-12-27**, once the Itaka gap leaves the 30-day window): re-tune `discount_threshold` /
-      `window_days` per operator, and check the median baseline (since 2026-12-13); you decide on changes.
-      First pass on 2026-12-04 kept 15% / 30 days (r.pl: 90 deals at 15%, 70 at 20%; 74% of deals depart
-      within 14 days).
+- [x] C: threshold and window reviewed per operator on 2026-12-28; the user kept 15% / 30 days. Deals that day: 161
+      (r.pl 34, Itaka 28, TUI 43, Exim 56); 281 at 10%, 93 at 20%; 120 with a 21-day window, 49 with 14 days.
+      A separate recount with the median baseline gave the same 161. Of 768 deals from 12-03…12-21, 49% got
+      cheaper still within a week and 11% dearer.
 - [ ] C (~**2026-12-31**, after 7 days of history): check the first r.pl last-minute package deals.
 - [x] U: packages from Itaka, Exim, Sun & Fun and TUI switched on 2026-12-24, Anex in the HA add-on
       (skill `last-minute-providers`); their first deals can appear ~2027-01-01.
