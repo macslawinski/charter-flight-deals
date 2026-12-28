@@ -7,9 +7,9 @@ Operational checklist for Product A (charter flight deals). Rules: `CLAUDE.md`. 
 ## Ongoing
 - [ ] C: regular `check-deals`: cron ran, no parse failures, flights/day stable per operator.
       Itaka has no snapshots for 2026-11-13…11-26 and 2026-12-02; watch for new gaps.
-- [ ] C (next ~**2027-01-24**, then monthly; ask first, it deletes rows): `compact_old_prices` (migration 031).
-      The free plan has 500 MB, shared with Product B; 238 MB used on 2026-12-24 after the first run, 295 MB on
-      2026-12-27. The `data-health` job fails above 400 MB: then don't wait for the date.
+- [ ] C (next ~**2027-01-03**, then monthly; ask first, it deletes rows): `compact_old_prices` (migration 031).
+      The free plan has 500 MB, shared with Product B; 238 MB used on 2026-12-24 after the first run, 310 MB on
+      2026-12-28. The `data-health` job fails above 400 MB, expected 2027-01-02…01-07: then don't wait for the date.
 - [ ] U (before **2027-03-03**): new `github_dispatch_token`; the `token-expiry` job fails 7 days ahead and
       says what to do.
 - [ ] U: look at the private site and judge whether the deals make sense to a human.
