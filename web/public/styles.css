@@ -412,7 +412,7 @@ h1 {
 
 /* buy now or wait: what happened to flights that have left */
 .outcome-key, .wait-chart figcaption { display: flex; flex-wrap: wrap; gap: 0.3rem 1.25rem; font-size: var(--step--1); color: var(--ink-soft); }
-.outcome-key i { display: inline-block; width: 0.8rem; height: 0.8rem; margin-right: 0.3rem; border-radius: 2px; vertical-align: -0.05rem; }
+.outcome-key i, .wait-chart i { display: inline-block; width: 0.8rem; height: 0.8rem; margin-right: 0.3rem; border-radius: 2px; vertical-align: -0.05rem; }
 i.o-cheaper { background: #15803d; } i.o-similar { background: #cbd5e1; } i.o-dearer { background: #c2410c; } i.o-gone { background: #1d4ed8; }
 rect.o-cheaper { fill: #15803d; } rect.o-similar { fill: #cbd5e1; } rect.o-dearer { fill: #c2410c; } rect.o-gone { fill: #1d4ed8; }
 .outcome rect { stroke: var(--card); stroke-width: 2; }
@@ -436,7 +436,11 @@ rect.o-cheaper { fill: #15803d; } rect.o-similar { fill: #cbd5e1; } rect.o-deare
 .wait-chart .hit { fill: transparent; }
 .wait-chart .hit:hover { fill: color-mix(in srgb, var(--threshold) 10%, transparent); }
 line.s-r_pl { stroke: #257de0; } line.s-itaka { stroke: #f47230; } line.s-tui { stroke: #00b894; } line.s-exim { stroke: #f2a600; } line.s-anex { stroke: #ee7fac; }
-circle.s-r_pl { fill: #257de0; } circle.s-itaka { fill: #f47230; } circle.s-tui { fill: #00b894; } circle.s-exim { fill: #f2a600; } circle.s-anex { fill: #ee7fac; }
+circle.s-r_pl, rect.s-r_pl { fill: #257de0; } circle.s-itaka, rect.s-itaka { fill: #f47230; } circle.s-tui, rect.s-tui { fill: #00b894; } circle.s-exim, rect.s-exim { fill: #f2a600; } circle.s-anex, rect.s-anex { fill: #ee7fac; }
+i.s-r_pl { background: #257de0; } i.s-itaka { background: #f47230; } i.s-tui { background: #00b894; } i.s-exim { background: #f2a600; } i.s-anex { background: #ee7fac; }
+.wait-chart.prices .plot { margin-left: 4rem; }
+.wait-chart.bars .plot { margin-right: 0; }
+@media (max-width: 640px) { .wait-chart.prices .plot { margin-right: 0.5rem; } .wait-chart.prices .name { display: none; } }  /* names are in the legend */
 .notes { max-width: 70ch; padding-left: 1.2rem; display: grid; gap: 0.4rem; }
 
 /* ---------- route pages (scripts/build_pages.py) ---------- */

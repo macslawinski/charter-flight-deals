@@ -23,6 +23,7 @@ python -m http.server 8765 -d web --bind 127.0.0.1
 | `/archiwum`, `/jak-liczymy` | `extra_pages.py` + `pages/*.html` | ended deals; the method, today's example and the FAQ |
 | `/ten-sam-lot` | `extra_pages.py` | the same flight at different operators, checked bag included (`ingest/baggage.py`) |
 | `/kupic-czy-czekac` | `extra_pages.py` | what happened to the price of flights that have already left |
+| `/statystyki`, price history on `/loty-do/*` | `stats_page.py` | flights that got cheaper or dearer, deals per day, prices per destination |
 | `/najlepsze-okazje` + `.png` | `extra_pages.py`, `og_image.py` | five best deals by a fixed rule, with a picture to share |
 | `/gdzie-polece`, `/dlugie-weekendy`, `/dlugi-weekend/*` | `trip_pages.py` | cheapest trips by budget and around public holidays (`leave_days.py`) |
 

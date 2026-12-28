@@ -61,6 +61,7 @@ from page_base import (
     zl,
 )
 from PIL import Image
+from stats_page import QUERIES, price_history, render_stats
 from trip_pages import trip_pages
 
 from ingest import store
@@ -296,7 +297,7 @@ def render_origin_hub(code: str, routes: dict[str, list[dict[str, Any]]], as_of:
     return page(title, desc, f"{SITE_URL}/loty-z/{origin_slug(code)}", body, feed=f"/loty-z/{origin_slug(code)}.xml")
 
 
-def render_dest_hub(dslug: str, routes: dict[str, list[dict[str, Any]]], as_of: date) -> str:
+def render_dest_hub(dslug: str, routes: dict[str, list[dict[str, Any]]], as_of: date, history: list[dict[str, Any]]) -> str:
     r0 = next(iter(routes.values()))[0]
     dest, country = r0["dest_name"], r0["dest_country"]
     items = sorted(((f"/trasy/{s}", f"z {origin_gen(rs[0]['origin_iata'])}", "", summary(rs))
@@ -312,7 +313,7 @@ def render_dest_hub(dslug: str, routes: dict[str, list[dict[str, Any]]], as_of: 
     <p class="lede">Dziś ({day(as_of)}) czartery w tym kierunku startują z
       {plural(len(items), 'lotniska', 'lotnisk', 'lotnisk')} w Polsce. Najtaniej: {zl(best[3]['min'])} za osobę w obie strony.</p>
     {_hub_table("Wylot", items)}
-    {_rss_link(f"do: {dest}", f"/loty-do/{dslug}.xml")}
+{price_history(history, r0["zone"])}    {_rss_link(f"do: {dest}", f"/loty-do/{dslug}.xml")}
   </main>
 """
     return page(title, desc, f"{SITE_URL}/loty-do/{dslug}", body, feed=f"/loty-do/{dslug}.xml")
@@ -396,8 +397,10 @@ def group_routes(rows: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
 
 
 def build(out: Path, rows: list[dict[str, Any]], payload: dict[str, Any], as_of: date,
-          wait: tuple[list[dict[str, Any]], list[dict[str, Any]]], packages: list[dict[str, Any]] | None) -> int:
-    """`wait`: rows of WAIT_OUTCOMES and WAIT_CURVE, `packages`: read_packages or None (extra_pages)."""
+          wait: tuple[list[dict[str, Any]], list[dict[str, Any]]], packages: list[dict[str, Any]] | None,
+          stats: dict[str, list[dict[str, Any]]]) -> int:
+    """`wait`: rows of WAIT_OUTCOMES and WAIT_CURVE, `packages`: read_packages or None (extra_pages),
+    `stats`: rows of stats_page.QUERIES."""
     routes = group_routes(rows)
     dirs = {name: out / name for name in ("trasy", "loty-z", "loty-do", "dlugi-weekend")}
     for d in dirs.values():
@@ -422,9 +425,12 @@ def build(out: Path, rows: list[dict[str, Any]], payload: dict[str, Any], as_of:
         (dirs["loty-z"] / f"{origin_slug(code)}.xml").write_text(
             render_feed(payload, f"z {origin_gen(code)}", f"/loty-z/{origin_slug(code)}", origin_iata=code), encoding="utf-8")
         paths.append(f"/loty-z/{origin_slug(code)}")
+    history = defaultdict(list)
+    for h in stats["history"]:
+        history[h["dest_iata"]].append(h)
     for dslug, rs in by_dest.items():
         r0 = next(iter(rs.values()))[0]
-        (dirs["loty-do"] / f"{dslug}.html").write_text(render_dest_hub(dslug, rs, as_of), encoding="utf-8")
+        (dirs["loty-do"] / f"{dslug}.html").write_text(render_dest_hub(dslug, rs, as_of, history[r0["dest_iata"]]), encoding="utf-8")
         (dirs["loty-do"] / f"{dslug}.xml").write_text(
             render_feed(payload, f"do: {r0['dest_name']}", f"/loty-do/{dslug}", dest_iata=r0["dest_iata"]), encoding="utf-8")
         paths.append(f"/loty-do/{dslug}")
@@ -437,6 +443,7 @@ def build(out: Path, rows: list[dict[str, Any]], payload: dict[str, Any], as_of:
         **written_pages(),
         "/ten-sam-lot": render_same_flight(rows, as_of),
         "/kupic-czy-czekac": render_wait(*wait, as_of),
+        "/statystyki": render_stats(by_dest, stats, as_of),
         **trip_pages(rows, as_of),
         "/najlepsze-okazje": render_best(best, as_of),
     }.items():
@@ -470,6 +477,7 @@ def main(argv: list[str] | None = None) -> int:
         rows = cur.execute(_FLIGHTS, {"as_of": as_of}).fetchall()
         wait = (cur.execute(WAIT_OUTCOMES, {"as_of": as_of}).fetchall(),
                 cur.execute(WAIT_CURVE, {"as_of": as_of}).fetchall())
+        stats = {name: cur.execute(sql, {"as_of": as_of}).fetchall() for name, sql in QUERIES.items()}
         found = cur.execute(PACKAGES, {"as_of": as_of}).fetchone()
     packages = None
     if found:
@@ -477,7 +485,7 @@ def main(argv: list[str] | None = None) -> int:
             packages = read_packages(found["response"])
         except ParseError as e:  # one list must not stop the whole site
             log.warning("no list of packages: %s", e)
-    n = build(args.out, rows, payload, as_of, wait, packages)
+    n = build(args.out, rows, payload, as_of, wait, packages, stats)
     log.info("wrote %d route pages, feed (%d deals) and sitemap as of %s",
              n, len(payload.get("deals", [])), as_of)
     return 0
