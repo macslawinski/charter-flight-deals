@@ -101,7 +101,7 @@ def test_build_writes_pages_index_feed_sitemap(tmp_path, monkeypatch):
     with Image.open(tmp_path / "najlepsze-okazje.png") as img:
         assert img.size == (1200, 630)
     sitemap = ET.parse(tmp_path / "sitemap.xml").getroot()
-    assert len(list(sitemap)) == 16  # home, index, 2 routes, 1 origin hub, 2 destination hubs, 9 extra pages
+    assert len(list(sitemap)) == 17  # home, index, 2 routes, 1 origin hub, 2 destination hubs, 10 extra pages
     assert (tmp_path / "ten-sam-lot.html").exists()
     hub = (tmp_path / "loty-z" / "katowice.html").read_text(encoding="utf-8")
     assert "<h1>Loty czarterowe z Katowic</h1>" in hub and "2 kierunki" in hub

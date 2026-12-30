@@ -135,10 +135,10 @@ def test_hotel_is_compared_with_the_cheapest_flight_with_a_bag_on_the_same_days(
     assert "<b>1 140 zł</b> <small>w tym 140 zł za bagaż" in html
 
 
-def test_last_minute_page_without_packages_says_so_and_keeps_the_other_list():
+def test_last_minute_page_without_packages_says_so():
     for packages, text in ((None, "nie mamy jeszcze cen wycieczek"), ([], "każda wycieczka jest droższa")):
         html = extra_pages.render_last_minute([row(OUT, "1000")], packages, AS_OF)
-        assert text in html and 'id="lm-list"' in html and "/list.js" not in html
+        assert text in html and "/list.js" not in html
 
 
 def test_tui_sample_gives_the_trip_of_each_package():
@@ -150,6 +150,7 @@ def test_tui_sample_gives_the_trip_of_each_package():
 
 def test_written_pages_have_the_sections_app_js_fills():
     pages = extra_pages.written_pages()
+    assert all(f'id="{x}"' in pages["/wycieczki"] for x in ("wycieczki", "lm-status", "lm-list"))
     assert 'id="archiwum"' in pages["/archiwum"] and 'id="archive-summary"' in pages["/archiwum"]
     assert 'id="jak-liczymy"' in pages["/jak-liczymy"] and "Częste pytania" in pages["/jak-liczymy"]
     assert 'id="prywatnosc"' in pages["/jak-liczymy"] and 'id="kontakt" hidden' in pages["/jak-liczymy"]
