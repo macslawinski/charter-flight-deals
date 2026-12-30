@@ -376,7 +376,6 @@ h1 {
 .example .ok { color: var(--below); font-weight: 700; }
 
 .last-minute { margin: 3rem 0; }
-.last-minute h2 { margin-bottom: 0.75rem; }
 .last-minute > p { max-width: 70ch; }
 .last-minute .strip-body h3 { margin: 0; }
 

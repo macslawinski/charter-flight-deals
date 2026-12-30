@@ -633,16 +633,18 @@ function renderZones(data) {
 
 // ---------- last-minute packages (flight + hotel) that are really cheaper ----------
 
+const nightsText = (n) => n ? plural(n, "noc", "noce", "nocy") : "1 dzień, bez noclegu";
+
 function packageStrip(x, params) {
   const out = d(x.departure_date);
   const lead = Math.round((out - d(x.as_of)) / 86400000);
   const href = offerUrl({ offer_url: x.url });
   const operator = operatorInfo(x.operator).name;
-  const [nights, word] = plural(x.nights, "noc", "noce", "nocy").split(" ");
+  const [nights, ...words] = nightsText(x.nights).split(" ");
   return el("li", { class: "strip" },
     el("div", { class: "strip-route" },
       el("span", {}, nights),
-      el("small", {}, word),
+      el("small", {}, words.join(" ")),
       el("small", {}, operator)),
     el("div", { class: "strip-body" },
       el("h3", {}, x.name),
@@ -677,6 +679,19 @@ function renderLastMinute(data) {
       el("p", {}, `${checked} Okazję ogłosimy, gdy będziemy mieć ceny tej samej oferty z co najmniej ${need} poprzednich dni.`),
       progressRow("Dni historii", s.history_days, need, `${s.history_days} z ${need}`)]
     : [el("p", {}, `${checked} Żadna nie jest dziś prawdziwą okazją.`)]));
+}
+
+// Home page: the biggest drops only; the full list with the proof is on /wycieczki.
+function renderPackages(data) {
+  const deals = data.last_minute?.deals ?? [];
+  if (!deals.length) return;
+  $("#packages ul").replaceChildren(...deals.slice(0, 3).map((x) => el("li", {},
+    el("h3", {}, el("a", { href: "/wycieczki" }, x.name), el("small", {}, ` ${x.place}`)),
+    el("p", {}, el("b", {}, money(x.current_price)), " za osobę, ",
+      el("span", { class: "down" }, `${pct.format(x.discount_pct)}% taniej niż średnia tej oferty`),
+      ` · wylot ${dayMonth.format(d(x.departure_date))}, ${nightsText(x.nights)} · z: ${x.airports.join(", ")}`))));
+  $("#packages-all").textContent = `Zobacz wyliczenia i linki do ofert (${deals.length})`;
+  $("#packages").hidden = false;
 }
 
 // ---------- archive: deals that ended, and what happened to the price next ----------
@@ -783,7 +798,7 @@ async function main() {
     const data = await load();
     stat = STAT_WORDS[data.params.baseline_stat] ?? STAT_WORDS.avg;
     // Four pages share this file (index.html and web/pages/): each has only some of the sections.
-    if ($("#last-minute")) renderLastMinute(data);
+    if ($("#wycieczki")) renderLastMinute(data);
     if ($("#archiwum")) renderArchive(data);
     if ($("#jak-liczymy")) {
       renderZones(data);
@@ -793,6 +808,7 @@ async function main() {
       renderStatus(data);
       setupToolbar(data);
       renderDeals(data);
+      renderPackages(data);
       showLinked(data);
       $("#list").classList.add("reveal");
     }

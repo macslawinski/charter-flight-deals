@@ -224,16 +224,18 @@ def render_last_minute(rows: list[dict[str, Any]], packages: list[dict[str, Any]
       to samo lotnisko, ten sam kierunek, te same dni wylotu i powrotu. Obie ceny są z bagażem rejestrowanym, ale limit kilogramów bywa inny.
       Cena wycieczki to połowa rachunku dla 2 dorosłych; TUI czasem pokazuje wyższą „za osobę”, bo druga osoba płaci mniej.
       Przejazd z lotniska do hotelu jest zwykle dodatkowo płatny. Ceny mogły się zmienić od ostatniego sprawdzenia.</p>
-{block}{(PAGES / "last-minute.html").read_text(encoding="utf-8")}  </main>
+    <p class="meta">Szukasz obniżek? Zobacz <a href="/wycieczki">wycieczki, które naprawdę staniały</a>.</p>
+{block}  </main>
 """
     return page("Last minute z hotelem: cena całości i samego lotu | Czarterowe okazje",
-                "Wycieczki last minute niewiele droższe niż sam lot czarterowy i takie, które naprawdę staniały.",
-                f"{SITE_URL}/last-minute", body, (LIST_JS if found else "") + APP_JS)
+                "Wycieczki last minute niewiele droższe niż sam lot czarterowy w tych samych dniach.",
+                f"{SITE_URL}/last-minute", body, LIST_JS if found else "")
 
 
 def written_pages() -> dict[str, str]:
     """The pages written by hand in web/pages/; app.js fills in today's numbers."""
     texts = {
+        "wycieczki": ("Wycieczki, które naprawdę staniały", "Wycieczki z przelotem z Polski, które kosztują co najmniej 15% mniej niż średnia cena tej samej oferty."),
         "archiwum": ("Archiwum okazji", "Okazje na loty czarterowe, które już się skończyły, i co stało się potem z ich ceną."),
         "jak-liczymy": ("Jak liczymy", "Jak sprawdzamy, czy lot czarterowy jest naprawdę tańszy niż zwykle, przykład krok po kroku i częste pytania."),
     }
