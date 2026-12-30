@@ -470,6 +470,9 @@ def main(argv: list[str] | None = None) -> int:
         log.error("DATABASE_URL is not set")
         return 2
     with store.connect(url) as conn:
+        # Until the next autoanalyze the planner expects 1 row for a new day; build_pages.py, which runs right
+        # after this script, then hit the statement timeout (2026-12-29 and 2026-12-30).
+        conn.execute("analyze price_snapshots")
         payload = build_payload(conn, datetime.now(UTC))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
